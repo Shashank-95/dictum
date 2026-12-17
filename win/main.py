@@ -34,6 +34,8 @@ except Exception:
 _LOG = open(config.LOG_FILE, "a", buffering=1, encoding="utf-8")
 sys.stdout = _LOG                       # a windowed app has no console: keep prints safe
 sys.stderr = _LOG
+import faulthandler                     # noqa: E402  a native crash still leaves a trace
+faulthandler.enable(_LOG)
 
 
 def log(msg):
@@ -219,6 +221,7 @@ def run_setup(step, retried=False):
     if handle is None:
         log("setup window already open")
         return
+    log(f"setup window: opening step {step + 1}")
     window = SetupWindow(step, log)
     window.run()
     if window.failed and not retried:
@@ -238,6 +241,9 @@ def self_test():
     import webview
     import win.setup_win
     import win.uia
+    import clr                                    # .NET bridge for the setup window
+    from webview.platforms import winforms        # loads WinForms and the WebView2 libraries
+    _ = (clr, winforms)
     base = os.path.dirname(os.path.abspath(sys.executable))
     # Modules frozen inside Dictum.exe itself (PyInstaller's start-up code) carry a
     # relative name, not a path on disk; only real files from elsewhere count.
