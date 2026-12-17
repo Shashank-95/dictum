@@ -284,5 +284,17 @@ def main(argv):
     return 0
 
 
+def _run(argv):
+    """A windowless program has nowhere to print a crash: put it in the log instead."""
+    try:
+        return main(argv)
+    except SystemExit:
+        raise
+    except BaseException:
+        import traceback
+        log("crashed: " + traceback.format_exc().replace("\n", " | "))
+        return 1
+
+
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(_run(sys.argv[1:]))

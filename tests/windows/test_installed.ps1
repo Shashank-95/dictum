@@ -54,6 +54,7 @@ $copies = @(Get-Process -Name Dictum -ErrorAction SilentlyContinue | Where-Objec
 Check "second launch shows the setup window" ([W.U]::FindWindowW($null, "Set up Dictum") -ne [System.IntPtr]::Zero)
 $log = Get-Content "$data\dictum.log" -Raw
 Check "second launch did not start a second copy" ($log -match "already running; opening the setup window")
+if ($fail) { Write-Host "---- dictum.log ----"; Write-Host $log }
 
 # Upgrade over the top while running.
 Start-Process $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait
