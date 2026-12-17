@@ -103,6 +103,11 @@ def notepad():
     return proc, top, edit
 
 
+def set_text(edit, text):
+    buf = ctypes.create_unicode_buffer(text)
+    user32.SendMessageW(edit, WM_SETTEXT, 0, ctypes.addressof(buf))
+
+
 def text_of(edit):
     n = user32.SendMessageW(edit, WM_GETTEXTLENGTH, 0, 0)
     buf = ctypes.create_unicode_buffer(n + 1)
@@ -156,7 +161,7 @@ time.sleep(0.3)
 check("Esc while holding is reported", "escape" in events, str(events))
 
 events.clear()
-user32.SendMessageW(edit, WM_SETTEXT, 0, ctypes.c_wchar_p("one two"))
+set_text(edit, "one two")
 key(w32.VK_CONTROL)
 key(0x24)                                         # Home: put the caret at the start
 key(0x24, True)
@@ -185,7 +190,7 @@ check("Dictum's own key presses are ignored by its hook", "other" not in events,
 # -- 2. typing into the app --------------------------------------------------------------------
 config.put("restore_clipboard", True)
 user32.SetForegroundWindow(top)
-user32.SendMessageW(edit, WM_SETTEXT, 0, ctypes.c_wchar_p("Hello"))
+set_text(edit, "Hello")
 key(w32.VK_CONTROL)
 key(0x23)                                         # Ctrl+End: caret after "Hello"
 key(0x23, True)
@@ -206,7 +211,7 @@ inject.copy_text("probe", transient=True)
 check("Dictum's text is kept out of clipboard history", w32.IsClipboardFormatAvailable(excl))
 check("program name of the focused app", inject.frontmost_app() in ("notepad.exe",), inject.frontmost_app())
 
-user32.SendMessageW(edit, WM_SETTEXT, 0, ctypes.c_wchar_p(""))
+set_text(edit, "")
 inject.insert("Start of a note.")
 time.sleep(0.4)
 check("no space added at the start of a field", text_of(edit) == "Start of a note.", repr(text_of(edit)))
