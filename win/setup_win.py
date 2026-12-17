@@ -11,9 +11,11 @@ with the Mac.
 """
 
 import ctypes
+import logging
 import os
 import queue
 import threading
+import time
 
 import config
 import setup_page
@@ -73,13 +75,28 @@ class _Api:
             print(f"setup message error: {e}", flush=True)
 
 
+class _InitWatch(logging.Handler):
+    """pywebview reports a failed WebView2 start only in its log; listen for it."""
+
+    def __init__(self, on_fail):
+        super().__init__()
+        self._on_fail = on_fail
+
+    def emit(self, record):
+        if "initialization failed" in record.getMessage():
+            self._on_fail()
+
+
 class SetupWindow(SetupLogic):
+    LOAD_TIMEOUT = 12.0                       # a cold first start of WebView2 can take several seconds
+
     def __init__(self, step=0, log=print):
         super().__init__(STEPS, _LINKS, log=log)
         self._jobs = queue.Queue()
         self._window = None
         self._ready = False                  # the page has loaded and the window is open
         self._step = step
+        self.failed = False                  # WebView2 did not start: the caller opens a fresh window
 
     def run(self):
         """Show the window; returns when it is closed."""
@@ -93,6 +110,8 @@ class SetupWindow(SetupLogic):
             width=656, height=height, resizable=False, background_color="#F6F4EF")
         self._window.events.loaded += lambda: self._call_main(self._loaded)
         self._window.events.closing += self._closing
+        logging.getLogger("pywebview").addHandler(_InitWatch(lambda: self._call_main(self._give_up)))
+        self._started = time.time()
         threading.Thread(target=self._loop, name="setup", daemon=True).start()
         webview.start(gui="edgechromium", private_mode=True)
         self._jobs.put(None)
@@ -101,6 +120,15 @@ class SetupWindow(SetupLogic):
 
     def _closing(self):
         self._ready = False
+
+    def _give_up(self):
+        """WebView2 failed to start (it can, on the very first start): close and let the caller retry."""
+        if self._ready or self.failed:
+            return
+        self.failed = True
+        self._log("setup window: web view did not start; reopening")
+        if self._window is not None:
+            self._window.destroy()
 
     def _loaded(self):
         self._ready = True
@@ -125,6 +153,8 @@ class SetupWindow(SetupLogic):
 
     def _tick(self):
         if not self._ready:
+            if time.time() - self._started > self.LOAD_TIMEOUT:
+                self._give_up()
             return
         self._push()
         self._watch_clipboard()

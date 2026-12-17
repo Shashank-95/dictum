@@ -213,12 +213,19 @@ class App:
         w32.PostQuitMessage(0)
 
 
-def run_setup(step):
+def run_setup(step, retried=False):
     from .setup_win import SetupWindow
-    if _mutex(_SETUP_MUTEX) is None:
+    handle = _mutex(_SETUP_MUTEX)
+    if handle is None:
         log("setup window already open")
         return
-    SetupWindow(step, log).run()
+    window = SetupWindow(step, log)
+    window.run()
+    if window.failed and not retried:
+        # A fresh process gets a fresh WebView2 start; release the lock so it can open.
+        w32.CloseHandle(handle)
+        subprocess.Popen(relaunch_args("--setup", str(step), "--retried"), close_fds=True)
+        return
     if config.keys_configured() and config.get("autostart") is None:
         config.put("autostart", autostart.set_enabled(app_path(), True))
 
@@ -249,13 +256,15 @@ def self_test():
 def main(argv):
     if os.environ.get("DICTUM_SELFTEST"):
         return self_test()
-    if w32.SetProcessDpiAwarenessContext is not None:
-        w32.SetProcessDpiAwarenessContext(w32.DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)
     if "--setup" in argv:
+        # The setup window's host (WinForms) manages screen scaling itself: setting it
+        # here as well can make Windows rebuild the window while WebView2 is starting.
         i = argv.index("--setup")
         step = int(argv[i + 1]) if len(argv) > i + 1 and argv[i + 1].isdigit() else 0
-        run_setup(step)
+        run_setup(step, retried="--retried" in argv)
         return 0
+    if w32.SetProcessDpiAwarenessContext is not None:
+        w32.SetProcessDpiAwarenessContext(w32.DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)
     handle = None
     for _ in range(50 if "--after-restart" in argv else 1):
         handle = _mutex(_MUTEX)
