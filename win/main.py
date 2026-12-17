@@ -239,8 +239,11 @@ def self_test():
     import win.setup_win
     import win.uia
     base = os.path.dirname(os.path.abspath(sys.executable))
+    # Modules frozen inside Dictum.exe itself (PyInstaller's start-up code) carry a
+    # relative name, not a path on disk; only real files from elsewhere count.
     stray = sorted({m.__file__ for m in list(sys.modules.values())
-                    if getattr(m, "__file__", None) and not os.path.abspath(m.__file__).startswith(base)
+                    if getattr(m, "__file__", None) and os.path.isabs(m.__file__)
+                    and not os.path.normcase(m.__file__).startswith(os.path.normcase(base))
                     and ".zip" not in m.__file__ and "updates" not in m.__file__})
     report = (f"Dictum {VERSION} self-test: numpy {numpy.__version__}, sounddevice {sounddevice.__version__}, "
               f"pystray ok, pywebview {getattr(webview, '__version__', 'ok')}, "
