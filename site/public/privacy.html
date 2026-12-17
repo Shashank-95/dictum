@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy - Dictum</title>
+<meta name="description" content="What Dictum collects and what it never sees.">
+<meta name="theme-color" content="#f6f4ef">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="nav" id="nav">
+  <div class="wrap">
+    <a class="mark" href="/" aria-label="Dictum home">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="15" y="13" width="8" height="38" rx="4" fill="#e8452c"/><path d="M30 15a17 17 0 0 1 0 34" fill="none" stroke="#141311" stroke-width="8" stroke-linecap="round"/></svg>
+      Dictum
+    </a>
+    <nav class="links">
+      <a href="/#try">Try it</a>
+      <a href="/guide">Setup guide</a>
+      <a href="/privacy">Privacy</a>
+    </nav>
+    <a class="btn solid small" href="/download">Download</a>
+  </div>
+</header>
+
+<main class="page">
+  <div class="narrow prose">
+    <div class="kicker">Privacy policy</div>
+    <h1>Short, because <em>there is little to say.</em></h1>
+    <p class="sub">Last updated 18 December 2026.</p>
+
+    <h2>What the website collects</h2>
+    <p>To download Dictum you sign in with Google. When you do, we receive and store:</p>
+    <ul>
+      <li>your name, email address and profile picture address, as provided by Google</li>
+      <li>your Google account identifier, so we can recognise you next time</li>
+      <li>when you first signed in, when you last signed in, and when and how often you downloaded the app</li>
+    </ul>
+    <p>We use this only to know who has Dictum and to contact you about important updates or problems. We do not sell it, share it or use it for advertising. The site sets one cookie that keeps you signed in. There are no analytics or tracking scripts.</p>
+
+    <h2>What the app does with your voice</h2>
+    <p>Nothing you dictate reaches us. Dictum has no server of its own in the path.</p>
+    <ul>
+      <li>Audio is recorded only while you hold the dictation key, or while a hands-free recording you started is running.</li>
+      <li>The audio is sent from your Mac directly to Groq and Deepgram, using the keys from your own accounts with them. The text is then tidied by a language model at Groq, again under your own key. Their handling of that data is governed by their terms and privacy policies, which you accept when you create your accounts.</li>
+      <li>Your keys are stored in the macOS Keychain on your Mac.</li>
+      <li>Your recent dictations, your dictionary and the last recording are stored on your Mac in <code>~/Library/Application Support/Dictum</code> so that nothing is lost. They are never uploaded. You can delete that folder at any time.</li>
+    </ul>
+
+    <h2>Updates</h2>
+    <p>The app checks this website about once a day to see whether a newer version exists. That request contains no account details and no information about what you dictate.</p>
+
+    <h2>Where it is stored</h2>
+    <p>Sign-in records are kept in storage provided by Vercel, the company that hosts this website.</p>
+
+    <h2>Your choices</h2>
+    <p>You can ask for your sign-in record to be deleted at any time by contacting the person who shared Dictum with you, or the support address shown on the Google sign-in screen. Removing the app and its folder removes everything stored on your Mac.</p>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Dictum</span>
+    <span class="sp"></span>
+    <a href="/guide">Setup guide</a>
+    <a href="/privacy">Privacy</a>
+    <a href="/download">Download</a>
+  </div>
+</footer>
+<script src="/site.js"></script>
+
+</body>
+</html>

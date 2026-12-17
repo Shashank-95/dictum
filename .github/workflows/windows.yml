@@ -1,0 +1,73 @@
+name: Windows
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test on Windows
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -r packaging/windows/requirements-win.txt -r packaging/windows/requirements-build.txt
+      - name: Lint
+        run: python -m pyflakes $(python packaging/windows/files.py) tests/windows/*.py packaging/windows/*.py
+      - name: Shared logic
+        run: |
+          python tests/test_units.py
+          python tests/test_hotkey.py
+          python tests/fuzz_hotkey.py 200000
+          python tests/test_keys.py
+      - name: Network failure scenarios
+        run: python tests/stress_sim.py quick
+      - name: Windows unit checks
+        run: python tests/windows/test_win_unit.py
+      - name: Windows desktop checks (keys, typing, pill, setup window)
+        run: python tests/windows/test_win_desktop.py qa-shots
+      - name: Soak (real hooks, pill, typing into Notepad)
+        run: python tests/windows/soak_win.py 120
+      - name: Pill frames
+        if: always()
+        run: python tests/windows/render_win_pill.py qa-shots 1.5
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-qa
+          path: qa-shots
+
+  build:
+    name: Build installer
+    needs: test
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -r packaging/windows/requirements-win.txt -r packaging/windows/requirements-build.txt
+      - name: Inno Setup
+        run: choco install innosetup -y --no-progress
+      - name: Build
+        run: ./packaging/windows/build.ps1
+      - name: Test the installed app
+        run: ./tests/windows/test_installed.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dictum-Setup
+          path: dist/win/Dictum-Setup.exe

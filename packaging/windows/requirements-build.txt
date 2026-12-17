@@ -1,0 +1,6 @@
+# Building and testing Dictum for Windows, pinned.
+pyinstaller==6.11.1
+pyinstaller-hooks-contrib==2024.11
+cryptography==44.0.0
+psutil==6.1.1
+pyflakes==3.2.0

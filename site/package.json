@@ -1,0 +1,10 @@
+{
+  "name": "dictum-site",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "26.x" },
+  "dependencies": {
+    "@vercel/blob": "^2.0.0",
+    "jose": "^5.9.6"
+  }
+}

@@ -1,0 +1,17 @@
+# local environments and build output
+.venv/
+dist/
+__pycache__/
+*.pyc
+.DS_Store
+# old code kept locally only
+_v1_backup/
+# generated test audio (rebuild with: python tests/corpus.py build)
+tests/corpus/
+# website: dependencies, Vercel link and secrets
+site/node_modules/
+site/.vercel/
+site/.env*
+# never commit signing keys (only the public key, packaging/update_key.pem, belongs here)
+*.key
+*private*.pem

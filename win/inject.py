@@ -1,0 +1,206 @@
+"""
+Text delivery into the focused app on Windows.
+
+The text goes on the clipboard (marked so Windows clipboard history and cloud
+clipboard leave it out), Ctrl+V is sent, and the user's clipboard is put back
+a moment later unless they copied something new meanwhile.
+
+Windows does not let an ordinary app type into an app running as
+administrator. Rather than fail silently there, the text is left on the
+clipboard and the caller tells the user to press Ctrl+V.
+
+Same interface as the Mac module: insert(text) -> method or None,
+copy_text(text), frontmost_app(), trusted(), set_logger(fn).
+"""
+
+import ctypes
+import threading
+import time
+
+import config
+
+from . import hooks, uia, w32
+
+_log = print
+
+# Clipboard formats that hold GDI handles rather than memory: they cannot be
+# copied byte for byte. Windows re-creates them from the memory formats
+# (CF_DIB for pictures) when they are asked for.
+_GDI_FORMATS = {2, 3, 9, 14, 0x80, 0x82, 0x83, 0x8E}
+_MAX_SNAPSHOT = 64 * 1024 * 1024
+_RESTORE_AFTER = 0.7
+
+
+def set_logger(fn):
+    global _log
+    _log = fn
+
+
+def trusted():
+    """Windows needs no permission for this; kept for the shared interface."""
+    return True
+
+
+def frontmost_app():
+    return w32.process_name(w32.foreground_pid())
+
+
+# -- clipboard ------------------------------------------------------------------------------
+
+def _open_clipboard():
+    for _ in range(40):                    # another app may be holding it for a moment
+        if w32.OpenClipboard(None):
+            return True
+        time.sleep(0.01)
+    return False
+
+
+def _set(fmt, data):
+    h = w32.GlobalAlloc(w32.GMEM_MOVEABLE, max(1, len(data)))
+    if not h:
+        return False
+    p = w32.GlobalLock(h)
+    if not p:
+        w32.GlobalFree(h)
+        return False
+    ctypes.memmove(p, data, len(data))
+    w32.GlobalUnlock(h)
+    if not w32.SetClipboardData(fmt, h):
+        w32.GlobalFree(h)                  # ownership passes to Windows only on success
+        return False
+    return True
+
+
+def copy_text(text, transient=False):
+    if not _open_clipboard():
+        return False
+    try:
+        w32.EmptyClipboard()
+        ok = _set(w32.CF_UNICODETEXT, (text + "\0").encode("utf-16-le"))
+        if ok and transient:
+            zero = (0).to_bytes(4, "little")
+            _set(w32.RegisterClipboardFormatW("ExcludeClipboardContentFromMonitorProcessing"), b"\0")
+            _set(w32.RegisterClipboardFormatW("CanIncludeInClipboardHistory"), zero)
+            _set(w32.RegisterClipboardFormatW("CanUploadToCloudClipboard"), zero)
+        return ok
+    finally:
+        w32.CloseClipboard()
+
+
+def _snapshot():
+    """Every memory-based format on the clipboard, or None if too large to keep."""
+    if not _open_clipboard():
+        return None
+    items, total = [], 0
+    try:
+        fmt = w32.EnumClipboardFormats(0)
+        while fmt:
+            if fmt not in _GDI_FORMATS and not 0x300 <= fmt <= 0x3FF:
+                h = w32.GetClipboardData(fmt)
+                if h:
+                    size = w32.GlobalSize(h)
+                    p = w32.GlobalLock(h) if size else None
+                    if p:
+                        try:
+                            items.append((fmt, ctypes.string_at(p, size)))
+                            total += size
+                        finally:
+                            w32.GlobalUnlock(h)
+                    if total > _MAX_SNAPSHOT:
+                        _log("clipboard too large to keep; it will not be restored")
+                        return None
+            fmt = w32.EnumClipboardFormats(fmt)
+    finally:
+        w32.CloseClipboard()
+    return items
+
+
+_pending = {"timer": None, "items": None}
+_pending_lock = threading.Lock()
+
+
+def _restore_later(items, seq):
+    """Put the user's clipboard back once the target app has read ours."""
+    with _pending_lock:
+        if _pending["timer"] is not None:
+            # A paste moments ago is still waiting to restore. What it saved is the
+            # user's real clipboard; what is on the clipboard now is our own text.
+            _pending["timer"].cancel()
+            items = _pending["items"]
+
+        def go():
+            with _pending_lock:
+                _pending["timer"] = _pending["items"] = None
+            if w32.GetClipboardSequenceNumber() != seq:
+                return                         # the user copied something new meanwhile
+            if not _open_clipboard():
+                return
+            try:
+                w32.EmptyClipboard()
+                for fmt, data in items or []:
+                    _set(fmt, data)
+            finally:
+                w32.CloseClipboard()
+
+        t = threading.Timer(_RESTORE_AFTER, go)
+        t.daemon = True
+        _pending["timer"], _pending["items"] = t, items
+        t.start()
+
+
+# -- typing ----------------------------------------------------------------------------------
+
+_MODIFIERS = (w32.VK_LMENU, w32.VK_RMENU, w32.VK_LCONTROL, w32.VK_RCONTROL,
+              w32.VK_LSHIFT, w32.VK_RSHIFT, w32.VK_LWIN, w32.VK_RWIN)
+
+
+def _held_modifiers():
+    return [vk for vk in _MODIFIERS if w32.GetAsyncKeyState(vk) & 0x8000]
+
+
+def _smart_space(text):
+    """Add a leading space when dictating straight after a word."""
+    if not text or text[0] in ".,;:!?)]}":
+        return text
+    before = uia.char_before_caret()
+    if before and not before.isspace() and before not in "([{\"'/-":
+        return " " + text
+    return text
+
+
+def insert(text):
+    """Type `text` into the focused app. Returns the method used, or None."""
+    if not text:
+        return None
+    pid = w32.foreground_pid()
+    if not pid:
+        copy_text(text)
+        _log("no focused app; text left on clipboard")
+        return None
+    if w32.process_is_elevated(pid) and not w32.self_is_elevated():
+        copy_text(text)
+        _log("focused app runs as administrator; text left on clipboard")
+        return None
+    text = _smart_space(text)
+
+    restore = bool(config.get("restore_clipboard"))
+    saved = _snapshot() if restore else None
+    if not copy_text(text, transient=restore):
+        _log("could not write clipboard")
+        return None
+    seq = w32.GetClipboardSequenceNumber()
+
+    # A modifier still held (the hotkey, say) would turn Ctrl+V into Ctrl+Alt+V.
+    for _ in range(30):
+        if not _held_modifiers():
+            break
+        time.sleep(0.01)
+    events = [(vk, True) for vk in _held_modifiers()]
+    events += [(w32.VK_CONTROL, False), (w32.VK_V, False), (w32.VK_V, True), (w32.VK_CONTROL, True)]
+    if not hooks.send_keys(events):
+        _log("paste failed; text left on clipboard")
+        return None
+    _log(f"insert ok (ctrl+v) in {frontmost_app() or 'unknown app'}")
+    if restore and saved is not None:
+        _restore_later(saved, seq)
+    return "paste"
