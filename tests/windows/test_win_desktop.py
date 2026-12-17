@@ -280,34 +280,43 @@ hk.stop()
 
 # -- 4. the setup window ------------------------------------------------------------------------
 env = dict(os.environ, APPDATA=HOME)
+
+
+def page_drawn(win, name):
+    """Screenshot the window; count dark (text) pixels in its body."""
+    r = wintypes.RECT()
+    user32.GetWindowRect(win, ctypes.byref(r))
+    shot(name, (r.left, r.top, r.right, r.bottom))
+    try:
+        from PIL import Image
+        img = Image.open(os.path.join(OUT, name + ".png")).convert("L")
+        w_, h_ = img.size
+        body = img.crop((int(w_ * 0.1), int(h_ * 0.15), int(w_ * 0.9), int(h_ * 0.8)))
+        return sum(1 for v in body.getdata() if v < 120)
+    except Exception:
+        return 0
+
+
 for step in (0, 1, 3):
     p = subprocess.Popen([sys.executable, "-m", "win.main", "--setup", str(step)], cwd=ROOT, env=env)
-    win = None
-    for _ in range(300):
-        time.sleep(0.1)
-        win = user32.FindWindowW(None, "Set up Dictum")
-        if win:
-            break
-    check(f"setup window opens on step {step + 1}", bool(win))
-    if win:
-        for _ in range(40):                       # let WebView2 render the page (or reopen once)
-            time.sleep(0.5)
-            win = user32.FindWindowW(None, "Set up Dictum") or win
-        time.sleep(1.0)
-        win = user32.FindWindowW(None, "Set up Dictum")
-        user32.SetForegroundWindow(win)
+    # WebView2 can fail its first start; the window then reopens itself in a fresh
+    # process. Wait for a window whose page has rendered, through one reopen.
+    win, dark, started = None, 0, time.time()
+    while time.time() - started < 60:
         time.sleep(0.5)
-        r = wintypes.RECT()
-        user32.GetWindowRect(win, ctypes.byref(r))
-        shot(f"setup_step{step + 1}", (r.left, r.top, r.right, r.bottom))
-        try:
-            from PIL import Image
-            img = Image.open(os.path.join(OUT, f"setup_step{step + 1}.png")).convert("L")
-            w_, h_ = img.size
-            body = img.crop((int(w_ * 0.1), int(h_ * 0.15), int(w_ * 0.9), int(h_ * 0.8)))
-            dark = sum(1 for v in body.getdata() if v < 120)
-        except Exception:
-            dark = 0
+        found = user32.FindWindowW(None, "Set up Dictum")
+        if not found:
+            continue
+        win = found
+        if time.time() - started < 3:
+            continue
+        user32.SetForegroundWindow(win)
+        time.sleep(0.3)
+        dark = page_drawn(win, f"setup_step{step + 1}")
+        if dark > 500:
+            break
+    check(f"setup window opens on step {step + 1}", bool(win), f"after {time.time() - started:.0f} s")
+    if win:
         check(f"setup window shows its page (step {step + 1})", dark > 500, f"{dark} dark pixels")
         if step == 0:
             second = subprocess.Popen([sys.executable, "-m", "win.main", "--setup", "2"], cwd=ROOT, env=env)
@@ -319,6 +328,12 @@ for step in (0, 1, 3):
     except subprocess.TimeoutExpired:
         p.kill()
     check(f"setup window closes cleanly (step {step + 1})", p.returncode == 0, f"exit {p.returncode}")
+    for _ in range(40):                           # a reopened window is a separate process
+        left = user32.FindWindowW(None, "Set up Dictum")
+        if not left:
+            break
+        user32.PostMessageW(left, WM_CLOSE, 0, 0)
+        time.sleep(0.5)
 
 log = open(config.LOG_FILE, encoding="utf-8").read() if os.path.exists(config.LOG_FILE) else ""
 bad_lines = [line for line in log.splitlines() if ("error" in line.lower() or "exception" in line.lower())]

@@ -38,20 +38,29 @@ Check "unsigned update refused" ($report -notmatch "9\.9\.9") $report
 Remove-Item -Recurse -Force "$data\updates"
 Remove-Item Env:\DICTUM_SELFTEST
 
+Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern System.IntPtr FindWindowW(string c, string t);'
+# The setup window can take a while: WebView2 may fail its first start and reopen.
+function SetupShown {
+    for ($i = 0; $i -lt 90; $i++) {
+        if ([W.U]::FindWindowW($null, "Set up Dictum") -ne [System.IntPtr]::Zero) { return $true }
+        Start-Sleep -Milliseconds 500
+    }
+    return $false
+}
+
 # Start for real (no keys: it opens the setup window), then open it a second time.
 $p = Start-Process $exe -PassThru
 Start-Sleep -Seconds 8
 Check "app keeps running" (-not $p.HasExited)
 $log = Get-Content "$data\dictum.log" -Raw
 Check "app reports ready" ($log -match "ready \(Dictum .* for Windows\)") $log
-Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern System.IntPtr FindWindowW(string c, string t);'
-Check "setup window opened on first launch" ([W.U]::FindWindowW($null, "Set up Dictum") -ne [System.IntPtr]::Zero)
+Check "setup window opened on first launch" (SetupShown)
 Get-Process | Where-Object { $_.MainWindowTitle -eq "Set up Dictum" } | Stop-Process -Force
 Start-Sleep -Seconds 1
 Start-Process $exe
-Start-Sleep -Seconds 8
+$shown = SetupShown
 $copies = @(Get-Process -Name Dictum -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -ne "Set up Dictum" })
-Check "second launch shows the setup window" ([W.U]::FindWindowW($null, "Set up Dictum") -ne [System.IntPtr]::Zero)
+Check "second launch shows the setup window" $shown
 $log = Get-Content "$data\dictum.log" -Raw
 Check "second launch did not start a second copy" ($log -match "already running; opening the setup window")
 if ($fail) { Write-Host "---- dictum.log ----"; Write-Host $log }
