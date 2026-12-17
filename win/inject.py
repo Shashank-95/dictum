@@ -227,14 +227,15 @@ def insert(text):
     with _lock:
         saved = None
         if restore:
+            pending_is_ours = (_pending["timer"] is not None
+                               and w32.GetClipboardSequenceNumber() == _pending["seq"])
             if _pending["timer"] is not None:
-                # The previous paste has not restored yet: what it saved is the user's
-                # real clipboard (what is on it now is Dictum's own text).
                 _pending["timer"].cancel()
-                saved = _pending["items"]
                 _pending["timer"] = None
-            else:
-                saved = _snapshot()
+            # If the previous paste has not restored yet and Dictum's text is still the
+            # latest thing on the clipboard, what that paste saved is the user's real
+            # clipboard. If the user has copied something since, that is theirs instead.
+            saved = _pending["items"] if pending_is_ours else _snapshot()
         if not copy_text(text, transient=restore):
             _log("could not write clipboard")
             return None
