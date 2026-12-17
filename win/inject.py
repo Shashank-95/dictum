@@ -150,6 +150,7 @@ def _schedule_restore(items, seq):
 
 _MODIFIERS = (w32.VK_LMENU, w32.VK_RMENU, w32.VK_LCONTROL, w32.VK_RCONTROL,
               w32.VK_LSHIFT, w32.VK_RSHIFT, w32.VK_LWIN, w32.VK_RWIN)
+_MENU_KEYS = {w32.VK_LMENU, w32.VK_RMENU, w32.VK_LWIN, w32.VK_RWIN}
 
 
 def _held_modifiers():
@@ -242,7 +243,11 @@ def insert(text):
         seq = w32.GetClipboardSequenceNumber()
         # A modifier still held (the hotkey, say) would turn Ctrl+V into Ctrl+Alt+V:
         # release it in the same uninterruptible batch as the paste. No waiting.
-        events = [(vk, True) for vk in _held_modifiers()]
+        # Releasing Alt or Win on its own would open the menu bar or Start menu (and the
+        # paste would go there), so tap the unassigned mask key first, as the hotkey does.
+        held = _held_modifiers()
+        events = [(w32.VK_MASK, False), (w32.VK_MASK, True)] if set(held) & _MENU_KEYS else []
+        events += [(vk, True) for vk in held]
         events += [(w32.VK_CONTROL, False), (w32.VK_V, False), (w32.VK_V, True), (w32.VK_CONTROL, True)]
         if not hooks.send_keys(events):
             _log("paste failed; text left on clipboard")

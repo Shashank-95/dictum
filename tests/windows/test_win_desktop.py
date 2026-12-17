@@ -233,6 +233,19 @@ check("back-to-back dictations both land, in order", text_of(edit) == "First. Se
 check("back-to-back dictations restore the user's clipboard", read_clipboard()[1] == "USER CLIPBOARD",
       repr(read_clipboard()[1]))
 
+# Stopping a hands-free dictation is an Alt press: text can be typed while Alt is still down.
+set_text(edit, "")
+key(w32.VK_LMENU)
+time.sleep(0.05)
+inject.insert("Typed under Alt.")
+time.sleep(0.1)
+key(w32.VK_LMENU, True)
+time.sleep(0.3)
+type_text("z")
+time.sleep(0.3)
+check("text typed while Alt is held lands, and no menu opens", text_of(edit) == "Typed under Alt.z",
+      repr(text_of(edit)))
+
 # -- 3. the pill ---------------------------------------------------------------------------------
 frames = []
 pill = Pill(on_frame=lambda: frames.append(time.time()))
