@@ -115,22 +115,20 @@ def _snapshot():
     return items
 
 
-_pending = {"timer": None, "items": None}
-_pending_lock = threading.Lock()
+# The user's own clipboard, saved while Dictum's text is on it, and the timer that
+# puts it back. One lock covers save, paste and restore, so a dictation that lands
+# while the previous one is still waiting to restore can never interleave with it.
+_lock = threading.Lock()
+_pending = {"timer": None, "items": None, "seq": None}
 
 
-def _restore_later(items, seq):
-    """Put the user's clipboard back once the target app has read ours."""
-    with _pending_lock:
-        if _pending["timer"] is not None:
-            # A paste moments ago is still waiting to restore. What it saved is the
-            # user's real clipboard; what is on the clipboard now is our own text.
-            _pending["timer"].cancel()
-            items = _pending["items"]
-
-        def go():
-            with _pending_lock:
-                _pending["timer"] = _pending["items"] = None
+def _schedule_restore(items, seq):
+    """Called with _lock held: put the user's clipboard back once the app has read ours."""
+    def go():
+        with _lock:
+            if _pending["timer"] is not timer:
+                return                         # a newer paste took over
+            _pending["timer"] = _pending["items"] = _pending["seq"] = None
             if w32.GetClipboardSequenceNumber() != seq:
                 return                         # the user copied something new meanwhile
             if not _open_clipboard():
@@ -142,10 +140,10 @@ def _restore_later(items, seq):
             finally:
                 w32.CloseClipboard()
 
-        t = threading.Timer(_RESTORE_AFTER, go)
-        t.daemon = True
-        _pending["timer"], _pending["items"] = t, items
-        t.start()
+    timer = threading.Timer(_RESTORE_AFTER, go)
+    timer.daemon = True
+    _pending.update(timer=timer, items=items, seq=seq)
+    timer.start()
 
 
 # -- typing ----------------------------------------------------------------------------------
@@ -226,23 +224,29 @@ def insert(text):
     text = _smart_space(text)
 
     restore = bool(config.get("restore_clipboard"))
-    saved = _snapshot() if restore else None
-    if not copy_text(text, transient=restore):
-        _log("could not write clipboard")
-        return None
-    seq = w32.GetClipboardSequenceNumber()
-
-    # A modifier still held (the hotkey, say) would turn Ctrl+V into Ctrl+Alt+V.
-    for _ in range(30):
-        if not _held_modifiers():
-            break
-        time.sleep(0.01)
-    events = [(vk, True) for vk in _held_modifiers()]
-    events += [(w32.VK_CONTROL, False), (w32.VK_V, False), (w32.VK_V, True), (w32.VK_CONTROL, True)]
-    if not hooks.send_keys(events):
-        _log("paste failed; text left on clipboard")
-        return None
+    with _lock:
+        saved = None
+        if restore:
+            if _pending["timer"] is not None:
+                # The previous paste has not restored yet: what it saved is the user's
+                # real clipboard (what is on it now is Dictum's own text).
+                _pending["timer"].cancel()
+                saved = _pending["items"]
+                _pending["timer"] = None
+            else:
+                saved = _snapshot()
+        if not copy_text(text, transient=restore):
+            _log("could not write clipboard")
+            return None
+        seq = w32.GetClipboardSequenceNumber()
+        # A modifier still held (the hotkey, say) would turn Ctrl+V into Ctrl+Alt+V:
+        # release it in the same uninterruptible batch as the paste. No waiting.
+        events = [(vk, True) for vk in _held_modifiers()]
+        events += [(w32.VK_CONTROL, False), (w32.VK_V, False), (w32.VK_V, True), (w32.VK_CONTROL, True)]
+        if not hooks.send_keys(events):
+            _log("paste failed; text left on clipboard")
+            return None
+        if restore and saved is not None:
+            _schedule_restore(saved, seq)
     _log(f"insert ok (ctrl+v) in {frontmost_app() or 'unknown app'}")
-    if restore and saved is not None:
-        _restore_later(saved, seq)
     return "paste"

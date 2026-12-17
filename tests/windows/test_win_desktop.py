@@ -223,6 +223,16 @@ inject.insert("Start of a note.")
 time.sleep(0.4)
 check("no space added at the start of a field", text_of(edit) == "Start of a note.", repr(text_of(edit)))
 
+set_text(edit, "")
+inject.copy_text("USER CLIPBOARD")
+inject.insert("First.")
+time.sleep(0.2)                                   # the second lands before the first has restored
+inject.insert("Second.")
+time.sleep(1.3)
+check("back-to-back dictations both land, in order", text_of(edit) == "First. Second.", repr(text_of(edit)))
+check("back-to-back dictations restore the user's clipboard", read_clipboard()[1] == "USER CLIPBOARD",
+      repr(read_clipboard()[1]))
+
 # -- 3. the pill ---------------------------------------------------------------------------------
 frames = []
 pill = Pill(on_frame=lambda: frames.append(time.time()))
