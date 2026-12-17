@@ -159,6 +159,11 @@ key(w32.VK_ESCAPE, True)
 key(w32.VK_LMENU, True)
 time.sleep(0.3)
 check("Esc while holding is reported", "escape" in events, str(events))
+check("Esc while holding Alt does not switch windows (no Alt+Esc)", w32.GetForegroundWindow() == top,
+      "the focused window changed")
+type_text("c")
+time.sleep(0.3)
+check("typing still reaches the same app after Alt+Esc", text_of(edit).endswith("c"), repr(text_of(edit)[-10:]))
 
 events.clear()
 set_text(edit, "one two")

@@ -10,7 +10,10 @@ Alt as the dictation key: pressing and releasing Alt on its own normally
 opens the menu bar of the focused app. When that happens during a dictation
 gesture, the release is held back and replaced by an unassigned key followed
 by the release, so the app sees "Alt plus something" and opens nothing.
-Alt+Tab and every other Alt shortcut are untouched.
+Alt+Tab and every other Alt shortcut are untouched, except one: Esc pressed
+while the hotkey is held means "cancel this dictation", so Dictum keeps that
+Esc to itself. Otherwise Windows would read it as Alt+Esc and send the
+focused window to the back, and the next dictation would land elsewhere.
 
 Events this module injects carry MAGIC in dwExtraInfo and are ignored here, so
 Dictum's own Ctrl+V never reaches its own hotkey logic.
@@ -116,6 +119,11 @@ class Hooks:
                 send_keys([(w32.VK_MASK, False), (w32.VK_MASK, True), (vk, True)])
                 return True
             return False
+        if ev.vkCode == w32.VK_ESCAPE and self._down:
+            if is_down:
+                self._clean = False
+                self._post("escape")
+            return True                               # cancel, not Alt+Esc (see the module notes)
         if is_down:
             if self._down:
                 self._clean = False

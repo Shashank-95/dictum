@@ -197,7 +197,7 @@ checks = [
     ("pill never hidden while working", S["hidden_while_working"] == 0),
     ("app idle at the end", not app.ctl.recording and not app.ctl.working),
     ("one microphone stream at most", S["mic_max"] <= 1 and S["mic_open"] == 0),
-    ("no Alt menu ever opened in Notepad (all text arrived)", len(typed) == outcomes - S["failed"]),
+    ("every successful dictation reached Notepad", len(typed) == len(entered) - S["failed"]),
     ("UI thread never stalled (max gap %.0f ms)" % (S["max_gap"] * 1000), S["max_gap"] < 0.25),
 ]
 print(f"{N} gestures {dict(counts)}", file=real_out)
