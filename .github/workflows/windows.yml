@@ -25,7 +25,7 @@ jobs:
       - name: Install
         run: pip install -r packaging/windows/requirements-win.txt -r packaging/windows/requirements-build.txt
       - name: Lint
-        run: python -m pyflakes $(python packaging/windows/files.py) tests/windows/*.py packaging/windows/*.py
+        run: python -m pyflakes $(python packaging/windows/files.py | tr -d "\r") tests/windows/*.py packaging/windows/*.py
       - name: Shared logic
         run: |
           python tests/test_units.py
