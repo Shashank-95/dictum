@@ -143,20 +143,30 @@ def _snapshot():
     return items
 
 
-_pending = {"timer": None, "items": None}
+_pending = {"timer": None, "items": None, "count": None}
+
+
+def _saved_clipboard():
+    """
+    The user's clipboard to put back after this paste. If the previous paste has
+    not restored yet and Dictum's text is still the latest thing on the clipboard,
+    what that paste saved is the user's real clipboard; if the user has copied
+    something since, that is theirs instead.
+    """
+    pb = NSPasteboard.generalPasteboard()
+    ours = _pending["timer"] is not None and pb.changeCount() == _pending["count"]
+    if _pending["timer"] is not None:
+        _pending["timer"].invalidate()
+        _pending["timer"] = None
+    return _pending["items"] if ours else _snapshot()
 
 
 def _restore_later(items, delay=0.7):
     """Put the user's clipboard back once the target app has read ours."""
-    if _pending["timer"] is not None:
-        # A paste moments ago is still waiting to restore. What it saved is the
-        # user's real clipboard; what is on the clipboard now is our own text.
-        _pending["timer"].invalidate()
-        items = _pending["items"]
     count = NSPasteboard.generalPasteboard().changeCount()
 
     def _go(_timer):
-        _pending["timer"] = _pending["items"] = None
+        _pending["timer"] = _pending["items"] = _pending["count"] = None
         pb = NSPasteboard.generalPasteboard()
         if pb.changeCount() != count:
             return                      # user copied something new meanwhile
@@ -170,7 +180,7 @@ def _restore_later(items, delay=0.7):
                 objs.append(it)
             pb.writeObjects_(objs)
 
-    _pending["items"] = items
+    _pending["items"], _pending["count"] = items, count
     _pending["timer"] = NSTimer.scheduledTimerWithTimeInterval_repeats_block_(delay, False, _go)
 
 
@@ -225,7 +235,7 @@ def insert(text):
             _log(f"accessibility insert failed: {e}")
 
     restore = bool(config.get("restore_clipboard"))
-    saved = _snapshot() if restore else None
+    saved = _saved_clipboard() if restore else None
     if not copy_text(text, transient=restore):
         _log("could not write clipboard")
         return None
