@@ -4,7 +4,7 @@ key state, including the longest messages. For each state it checks that
 nothing runs into the buttons, nothing needs a scrollbar, and nothing spills
 sideways, and saves a picture to dist/ui/ for a look.
 
-  python tests/ui_setup_window.py
+  python tests/ui_setup_window.py [height]     (default 760; 640 checks short screens)
 """
 import json
 import os
@@ -26,6 +26,8 @@ o = onboarding.Onboarding()
 o._js = lambda code: None                     # the test drives the page itself; no live state pushes
 o._tick = lambda: None
 o._build()
+if len(sys.argv) > 1:                         # a short screen: same window, less height
+    o._win.setContentSize_((640.0, float(sys.argv[1])))
 o._win.setAlphaValue_(0.0)
 o._win.setIgnoresMouseEvents_(True)
 o._win.orderBack_(None)

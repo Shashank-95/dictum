@@ -176,6 +176,25 @@ textarea:focus{border-color:rgba(20,19,17,.4)}
 textarea::placeholder{color:var(--faint)}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:10px 18px;margin-top:22px;font-size:14px;color:var(--dim)}
 .keys kbd{justify-self:start}
+/* short screens (common Windows laptops): the same layout, tighter */
+@media (max-height:720px){
+  main{padding:34px 44px 22px}
+  .rail{margin-bottom:22px}
+  .eyebrow{margin-bottom:8px}
+  h1{font-size:29px;margin-bottom:8px}
+  p.lead{font-size:14px;line-height:1.45}
+  .body{margin-top:16px}
+  .how{gap:6px}
+  .how .row{padding:6px 8px 6px 12px}
+  .how p{font-size:12.5px}
+  .pic{height:46px}
+  .catch{margin-top:10px;min-height:56px;padding:9px 14px}
+  .under{margin-top:7px}
+  .foot{padding-top:10px}
+  textarea{height:110px}
+  .keys{margin-top:14px;gap:8px 16px}
+  .tnote{margin-top:14px}
+}
 .tnote{margin-top:22px;font-size:13.5px;color:var(--dim)}
 .tnote b{color:var(--text);font-weight:500}
 kbd{font:12.5px -apple-system,"Segoe UI Variable Text","Segoe UI",sans-serif;color:var(--text);border:1px solid var(--line);border-radius:7px;

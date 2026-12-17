@@ -194,6 +194,8 @@ class App:
     def run(self):
         if not self.hooks.start():
             log("could not install the keyboard hook")
+        from . import uia
+        uia.warm()
         self.tray.start()
         if not (config.get("onboarded") and config.keys_configured()):
             self.open_setup(self._first_open_step())

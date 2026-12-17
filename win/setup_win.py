@@ -78,22 +78,32 @@ class SetupWindow(SetupLogic):
         super().__init__(STEPS, _LINKS, log=log)
         self._jobs = queue.Queue()
         self._window = None
+        self._ready = False                  # the page has loaded and the window is open
         self._step = step
 
     def run(self):
         """Show the window; returns when it is closed."""
         import webview
+        try:                                  # fit short laptop screens; the page has a compact layout
+            height = max(560, min(800, int(webview.screens[0].height) - 90))
+        except Exception:
+            height = 700
         self._window = webview.create_window(
             TITLE, html=setup_page.build("win"), js_api=_Api(self),
-            width=656, height=800, resizable=False, background_color="#F6F4EF")
+            width=656, height=height, resizable=False, background_color="#F6F4EF")
         self._window.events.loaded += lambda: self._call_main(self._loaded)
+        self._window.events.closing += self._closing
         threading.Thread(target=self._loop, name="setup", daemon=True).start()
         webview.start(gui="edgechromium", private_mode=True)
         self._jobs.put(None)
         if config.keys_configured():
             config.put("onboarded", True)
 
+    def _closing(self):
+        self._ready = False
+
     def _loaded(self):
+        self._ready = True
         self._js(f"dictum.go({int(self._step)})")
         self._ignore_current_clipboard()
         self._push()
@@ -114,13 +124,15 @@ class SetupWindow(SetupLogic):
                 self._log(f"setup error: {e}")
 
     def _tick(self):
+        if not self._ready:
+            return
         self._push()
         self._watch_clipboard()
 
     # -- what SetupLogic needs from the platform -------------------------------------
 
     def _js(self, code):
-        if self._window is not None:
+        if self._window is not None and self._ready:
             try:
                 self._window.evaluate_js(code)
             except Exception:

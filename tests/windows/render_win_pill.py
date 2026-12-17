@@ -28,6 +28,7 @@ def voice(t):   # synthetic speech envelope: syllables with pauses (same as the 
 def run(script, samples, dark):
     m = pm.PillModel(measure)
     m.dark = dark
+    m.key_glyph = "Alt"
     r = Renderer(scale)
     frames, t, dt, k = {}, 0.0, 1 / 60.0, 0
     script, samples = list(script), sorted(samples)

@@ -55,13 +55,18 @@ def _before_caret(uia, U):
     return rng.GetText(2)[:1] or None
 
 
-def char_before_caret():
-    """'' at the start of a field, one character, or None if unknown."""
+def warm():
+    """Start UI Automation in the background (its first start takes a second or two)."""
     global _thread
     with _lock:
         if _thread is None:
             _thread = threading.Thread(target=_worker, name="uia", daemon=True)
             _thread.start()
+
+
+def char_before_caret():
+    """'' at the start of a field, one character, or None if unknown."""
+    warm()
     reply = queue.Queue()
     _jobs.put(reply)
     try:

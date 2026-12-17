@@ -43,6 +43,7 @@ class Pill:
 
     def __init__(self, on_frame=None):
         self.m = pm.PillModel(measure)
+        self.m.key_glyph = "Alt"              # Windows fonts have no \u2325; the app sets the exact key
         self._on_frame = on_frame
         self._renderer = Renderer(1.0)
         self._timer = False

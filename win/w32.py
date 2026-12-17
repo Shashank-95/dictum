@@ -129,6 +129,12 @@ class BITMAPINFO(ctypes.Structure):
     _fields_ = [("bmiHeader", BITMAPINFOHEADER), ("bmiColors", wintypes.DWORD * 3)]
 
 
+class GUITHREADINFO(ctypes.Structure):
+    _fields_ = [("cbSize", wintypes.DWORD), ("flags", wintypes.DWORD), ("hwndActive", wintypes.HWND),
+                ("hwndFocus", wintypes.HWND), ("hwndCapture", wintypes.HWND), ("hwndMenuOwner", wintypes.HWND),
+                ("hwndMoveSize", wintypes.HWND), ("hwndCaret", wintypes.HWND), ("rcCaret", wintypes.RECT)]
+
+
 class TOKEN_ELEVATION_T(ctypes.Structure):
     _fields_ = [("TokenIsElevated", wintypes.DWORD)]
 
@@ -176,6 +182,10 @@ MapVirtualKeyW = _fn(user32, "MapVirtualKeyW", UI, UI, UI)
 GetForegroundWindow = _fn(user32, "GetForegroundWindow", HW)
 GetWindowThreadProcessId = _fn(user32, "GetWindowThreadProcessId", DW, HW, ctypes.POINTER(DW))
 GetAsyncKeyState = _fn(user32, "GetAsyncKeyState", wintypes.SHORT, INT)
+GetGUIThreadInfo = _fn(user32, "GetGUIThreadInfo", BOOL, DW, ctypes.POINTER(GUITHREADINFO))
+GetClassNameW = _fn(user32, "GetClassNameW", INT, HW, wintypes.LPWSTR, INT)
+SendMessageTimeoutW = _fn(user32, "SendMessageTimeoutW", LRESULT, HW, UI, WP, LP, UI, UI, ctypes.POINTER(ULONG_PTR))
+SMTO_ABORTIFHUNG = 0x2
 OpenClipboard = _fn(user32, "OpenClipboard", BOOL, HW)
 CloseClipboard = _fn(user32, "CloseClipboard", BOOL)
 EmptyClipboard = _fn(user32, "EmptyClipboard", BOOL)

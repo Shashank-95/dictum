@@ -188,6 +188,8 @@ time.sleep(0.3)
 check("Dictum's own key presses are ignored by its hook", "other" not in events, str(events))
 
 # -- 2. typing into the app --------------------------------------------------------------------
+from win import uia  # noqa: E402
+uia.warm()                                         # as the app does at launch
 config.put("restore_clipboard", True)
 user32.SetForegroundWindow(top)
 set_text(edit, "Hello")
@@ -278,7 +280,10 @@ for step in (0, 1, 3):
     check(f"setup window closes cleanly (step {step + 1})", p.returncode == 0, f"exit {p.returncode}")
 
 log = open(config.LOG_FILE, encoding="utf-8").read() if os.path.exists(config.LOG_FILE) else ""
-check("no errors in the log", "error" not in log.lower(), log[-500:])
+bad_lines = [line for line in log.splitlines() if "error" in line.lower() or "exception" in line.lower()]
+for line in bad_lines[:40]:
+    print("   log:", line[:300])
+check("no errors in the log", not bad_lines, f"{len(bad_lines)} lines")
 bad = sum(1 for _, ok, _ in results if not ok)
 print(f"\n{len(results)} checks, {bad} failed")
 sys.exit(1 if bad else 0)

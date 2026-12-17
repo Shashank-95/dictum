@@ -158,11 +158,53 @@ def _held_modifiers():
     return [vk for vk in _MODIFIERS if w32.GetAsyncKeyState(vk) & 0x8000]
 
 
+_EDIT_CLASSES = ("edit", "richedit20w", "richedit50w", "richeditd2dpt")
+_EM_GETSEL, _WM_GETTEXT, _WM_GETTEXTLENGTH = 0x00B0, 0x000D, 0x000E
+
+
+def _char_before_caret_win32():
+    """Standard Windows text boxes answer directly and at once. None if not one."""
+    tid = w32.GetWindowThreadProcessId(w32.GetForegroundWindow(), None)
+    info = w32.GUITHREADINFO(cbSize=ctypes.sizeof(w32.GUITHREADINFO))
+    if not tid or not w32.GetGUIThreadInfo(tid, ctypes.byref(info)) or not info.hwndFocus:
+        return None
+    cls = ctypes.create_unicode_buffer(64)
+    w32.GetClassNameW(info.hwndFocus, cls, 64)
+    if cls.value.lower() not in _EDIT_CLASSES:
+        return None
+
+    def ask(msg, wparam, lparam, ms=100):
+        res = w32.ULONG_PTR()
+        ok = w32.SendMessageTimeoutW(info.hwndFocus, msg, wparam, lparam, w32.SMTO_ABORTIFHUNG, ms, ctypes.byref(res))
+        return res.value if ok else None
+
+    # EM_GETSEL answers in its return value (start in the low word), which, unlike a
+    # pointer, crosses into another process intact. It only fits positions below 65536.
+    length = ask(_WM_GETTEXTLENGTH, 0, 0)
+    if length is None or length > 0xFFFF:
+        return None
+    sel = ask(_EM_GETSEL, 0, 0)
+    if sel is None:
+        return None
+    start = sel & 0xFFFF
+    if start == 0:
+        return ""
+    buf = ctypes.create_unicode_buffer(length + 1)
+    if ask(_WM_GETTEXT, length + 1, ctypes.addressof(buf), 200) is None:
+        return None
+    return buf.value[start - 1] if start <= len(buf.value) else None
+
+
 def _smart_space(text):
     """Add a leading space when dictating straight after a word."""
     if not text or text[0] in ".,;:!?)]}":
         return text
-    before = uia.char_before_caret()
+    try:
+        before = _char_before_caret_win32()
+    except Exception:
+        before = None
+    if before is None:
+        before = uia.char_before_caret()
     if before and not before.isspace() and before not in "([{\"'/-":
         return " " + text
     return text
