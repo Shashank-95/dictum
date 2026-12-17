@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Setup guide - Dictum</title>
-<meta name="description" content="Install Dictum on your Mac and get your free speech keys, step by step.">
+<meta name="description" content="Install Dictum on your Mac or Windows PC and get your free speech keys, step by step.">
 <meta name="theme-color" content="#f6f4ef">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="/os.js"></script>
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -24,7 +25,7 @@
       <a href="/guide">Setup guide</a>
       <a href="/privacy">Privacy</a>
     </nav>
-    <a class="btn solid small" href="/download">Download</a>
+    <a class="btn solid small" href="/download" data-os-link>Download</a>
   </div>
 </header>
 
@@ -32,35 +33,49 @@
   <div class="narrow">
     <div class="kicker">Setup guide</div>
     <h1>From download to <em>first dictation.</em></h1>
-    <p class="sub">About three minutes. You need a Mac with Apple Silicon on macOS 14 or later, and a Google account for the free speech keys.</p>
+    <p class="sub"><span class="os-mac">About three minutes. You need a Mac with Apple Silicon (M1 or newer) on macOS 14 or later, and a Google account for the free speech keys.</span><span class="os-win">About three minutes. You need a Windows 10 or 11 PC (64-bit) and a Google account for the free speech keys.</span></p>
+    <div class="guide-top"><div class="os-switch" role="group" aria-label="Choose your computer"><button data-set-os="mac">Mac</button><button data-set-os="win">Windows</button></div>
     <div class="toc">
       <a class="btn line small" href="#install">Install</a>
       <a class="btn line small" href="#permissions">Permissions</a>
       <a class="btn line small" href="#keys">Free keys</a>
       <a class="btn line small" href="#use">Using Dictum</a>
       <a class="btn line small" href="#help">If something is off</a>
-    </div>
+    </div></div>
 
     <h2 id="install" style="font-size:44px;margin-top:56px">Install</h2>
-    <ol class="guide">
-      <li><div><h3>Download</h3><p>Go to the <a href="/download" style="border-bottom:1px solid var(--line2)">download page</a>, sign in with Google and click <b>Download Dictum.dmg</b>.</p></div></li>
+    <ol class="guide os-mac">
+      <li><div><h3>Download</h3><p>Go to the <a href="/download?os=mac" style="border-bottom:1px solid var(--line2)">download page</a>, sign in with Google and click <b>Download for Mac</b>.</p></div></li>
       <li><div><h3>Drag to Applications</h3><p>Open <b>Dictum.dmg</b> from your Downloads folder and drag Dictum onto the Applications folder shown beside it. You can then eject the Dictum disk and delete the .dmg file.</p></div></li>
       <li><div><h3>Approve it once</h3><p>Open Dictum from Applications. macOS shows a warning that it could not verify the app, because Dictum is not yet registered with Apple's paid developer programme. Click <b>Done</b> on that warning, then go to:</p>
         <div class="path"><span>System Settings</span><i>&rsaquo;</i><span>Privacy &amp; Security</span><i>&rsaquo;</i><span>Security</span><i>&rsaquo;</i><span>Open Anyway</span></div>
         <p class="note">Confirm with Touch ID or your password, then click Open Anyway once more if asked. On macOS 14, right-clicking Dictum and choosing Open also works.</p>
         <p class="note">Comfortable with Terminal? This one line does the same thing: <code>xattr -dr com.apple.quarantine /Applications/Dictum.app</code></p></div></li>
     </ol>
+    <ol class="guide os-win">
+      <li><div><h3>Download</h3><p>Go to the <a href="/download?os=win" style="border-bottom:1px solid var(--line2)">download page</a>, sign in with Google and click <b>Download for Windows</b>. If your browser says the file is not commonly downloaded, choose <b>Keep</b> (in Edge: the three dots next to the download, then Keep, then Keep anyway).</p></div></li>
+      <li><div><h3>Run the installer</h3><p>Open <b>Dictum-Setup.exe</b>. Windows may show <b>Windows protected your PC</b>, because Dictum is new and not yet code-signed. Click:</p>
+        <div class="path"><span>More info</span><i>&rsaquo;</i><span>Run anyway</span></div>
+        <p class="note">Dictum installs just for you, in a few seconds, with no administrator password. You only see this warning once.</p></div></li>
+      <li><div><h3>Dictum opens by itself</h3><p>When the installer finishes, Dictum starts and opens its setup window. Later you can open it from the <b>Start menu</b>; it also opens by itself when you sign in to Windows (switch that off in its menu if you prefer).</p></div></li>
+    </ol>
 
     <h2 id="permissions" style="font-size:44px;margin-top:72px">Permissions</h2>
-    <p class="lede" style="margin-bottom:8px">The setup window opens by itself the first time. It asks for two things before your keys.</p>
-    <ol class="guide">
+    <p class="lede os-mac" style="margin-bottom:8px">The setup window opens by itself the first time. It asks for two things before your keys.</p>
+    <p class="lede os-win" style="margin-bottom:8px">Windows needs only one: the microphone.</p>
+    <ol class="guide os-mac">
       <li><div><h3>Microphone</h3><p>Click <b>Allow microphone</b>, then <b>Allow</b> when macOS asks. Dictum only listens while you hold the dictation key.</p></div></li>
       <li><div><h3>Accessibility</h3><p>Click <b>Open System Settings</b>. In the list that opens, find <b>Dictum</b> and switch it on. This is what lets Dictum notice the Option key in any app and place text at your cursor. Go back to the setup window and it will have ticked itself.</p>
         <div class="path"><span>System Settings</span><i>&rsaquo;</i><span>Privacy &amp; Security</span><i>&rsaquo;</i><span>Accessibility</span><i>&rsaquo;</i><span>Dictum on</span></div></div></li>
     </ol>
+    <ol class="guide os-win">
+      <li><div><h3>Microphone</h3><p>Click <b>Check microphone</b> and say something. If it does not tick, Windows is blocking desktop apps from the microphone: click <b>Open microphone settings</b> and turn on <b>Let desktop apps access your microphone</b>.</p>
+        <div class="path"><span>Settings</span><i>&rsaquo;</i><span>Privacy &amp; security</span><i>&rsaquo;</i><span>Microphone</span><i>&rsaquo;</i><span>Let desktop apps access your microphone</span></div>
+        <p class="note">Dictum only listens while you hold the dictation key.</p></div></li>
+    </ol>
 
     <h2 id="keys" style="font-size:44px;margin-top:72px">Your free keys</h2>
-    <p class="lede" style="margin-bottom:26px">Dictum runs on two free speech services. A key is a password that lets the app use your own free account. You never share it with anyone: the app picks it up from your clipboard and keeps it in your Mac's Keychain.</p>
+    <p class="lede" style="margin-bottom:26px">Dictum runs on two free speech services. A key is a password that lets the app use your own free account. You never share it with anyone: the app picks it up from your clipboard and keeps it on your computer, in the <span class="os-mac">Mac's Keychain</span><span class="os-win">Windows Credential Manager</span>.</p>
 
     <div class="keycard">
       <div class="kc-head"><h3>Groq</h3><span class="pill-tag">Required</span><span class="kc-sub">Turns your voice into text. Free, no card, about a minute.</span></div>
@@ -85,27 +100,35 @@
       <ul>
         <li><b>You copied it from the list of keys.</b> Lists show a shortened form such as <code>gsk_...Wn4</code>, which cannot work. The full key is shown only once, right after you create it. Create a new key and copy it from that popup.</li>
         <li><b>It was rejected.</b> The key may have been deleted, or only part of it was copied. Create a new key and use the copy button rather than selecting the text.</li>
-        <li><b>It will not pick up by itself.</b> Click <b>Paste it myself</b> in the setup window and press Cmd+V.</li>
-        <li><b>You want to change a key later.</b> Click the Dictum icon in the menu bar and choose <b>API keys</b>.</li>
+        <li><b>It will not pick up by itself.</b> Click <b>Paste it myself</b> in the setup window and press <span class="os-mac">Cmd+V</span><span class="os-win">Ctrl+V</span>.</li>
+        <li><b>You want to change a key later.</b> <span class="os-mac">Click the Dictum icon in the menu bar</span><span class="os-win">Right-click the Dictum icon in the system tray</span> and choose <b>API keys</b>.</li>
       </ul>
     </div>
 
     <h2 id="use" style="font-size:44px;margin-top:72px">Using Dictum</h2>
     <ol class="guide">
-      <li><div><h3>Dictate</h3><p>Click where you want the text. Hold the <b>left Option</b> key, speak, and let go. The text appears at your cursor.</p></div></li>
-      <li><div><h3>Hands-free</h3><p><b>Double-tap</b> left Option to lock. Speak for as long as you like without holding anything, then tap Option once to finish. A small timer shows on the pill while locked.</p></div></li>
+      <li><div><h3>Dictate</h3><p>Click where you want the text. Hold the <b class="os-mac">left Option</b><b class="os-win">left Alt</b> key, speak, and let go. The text appears at your cursor.</p></div></li>
+      <li><div><h3>Hands-free</h3><p><b>Double-tap</b> <span class="os-mac">left Option</span><span class="os-win">left Alt</span> to lock. Speak for as long as you like without holding anything, then tap it once to finish. A small timer shows on the pill while locked.</p></div></li>
       <li><div><h3>Cancel</h3><p>Press <b>Esc</b> while recording to throw the recording away.</p></div></li>
-      <li><div><h3>Teach it your words</h3><p>Click the Dictum icon in the menu bar and choose <b>Edit dictionary</b>. Add names, brands and jargon, one per line. They will be spelled that way from then on.</p></div></li>
-      <li><div><h3>Nothing is lost</h3><p>From the menu bar icon you can paste or copy your last dictation again, retry the last recording if the connection dropped, and open your history.</p></div></li>
+      <li><div><h3>Teach it your words</h3><p><span class="os-mac">Click the Dictum icon in the menu bar</span><span class="os-win">Right-click the Dictum icon in the system tray</span> and choose <b>Edit dictionary</b>. Add names, brands and jargon, one per line. They will be spelled that way from then on.</p></div></li>
+      <li><div><h3>Nothing is lost</h3><p>From the same menu you can paste or copy your last dictation again, retry the last recording if the connection dropped, and open your history.</p></div></li>
     </ol>
 
     <h2 id="help" style="font-size:44px;margin-top:72px">If something is off</h2>
-    <ol class="guide">
+    <ol class="guide os-mac">
       <li><div><h3>Holding Option does nothing</h3><p>Accessibility is not switched on for Dictum. Open the menu bar icon, choose <b>Set up Dictum</b> and follow step 2. If you had an older copy installed, remove Dictum from the Accessibility list with the minus button and add it again.</p></div></li>
       <li><div><h3>The pill says the microphone is unavailable</h3><p>Open System Settings, Privacy &amp; Security, Microphone, and switch Dictum on.</p></div></li>
       <li><div><h3>The pill says a key was rejected</h3><p>Open the menu bar icon and choose <b>API keys</b>. Create a fresh key on the provider's site and copy it: Dictum picks it up.</p></div></li>
       <li><div><h3>It says the daily free limit was reached</h3><p>The free plans reset through the day. Adding the Deepgram key keeps you going when Groq runs out.</p></div></li>
       <li><div><h3>Remove Dictum</h3><p>Quit it from the menu bar icon and drag Dictum from Applications to the Bin. Your settings live in <code>~/Library/Application Support/Dictum</code> and can be deleted too.</p></div></li>
+    </ol>
+    <ol class="guide os-win">
+      <li><div><h3>I cannot find Dictum</h3><p>It lives in the system tray next to the clock. Windows 11 hides new icons: click the <b>^</b> arrow, then drag Dictum onto the taskbar to keep it visible. Opening Dictum from the Start menu while it is running brings up its setup window.</p></div></li>
+      <li><div><h3>Holding Alt does nothing in one app</h3><p>Windows does not let ordinary apps type into apps running as administrator. In those, Dictum copies the text and shows <b>press Ctrl+V to paste</b>. Everywhere else it types directly.</p></div></li>
+      <li><div><h3>The pill says the microphone is unavailable</h3><p>Open Settings, Privacy &amp; security, Microphone, and turn on <b>Let desktop apps access your microphone</b>. Also check that a microphone is connected and chosen as the default input.</p></div></li>
+      <li><div><h3>A lone Alt press no longer opens app menus</h3><p>While Dictum uses left Alt, pressing Alt on its own is kept for dictation. Alt shortcuts such as Alt+Tab and Alt+F4 still work, and F10 opens menus. To give Alt back, choose another key under <b>Hotkey</b> in Dictum's menu.</p></div></li>
+      <li><div><h3>The pill says a key was rejected</h3><p>Right-click the tray icon and choose <b>API keys</b>. Create a fresh key on the provider's site and copy it: Dictum picks it up.</p></div></li>
+      <li><div><h3>Remove Dictum</h3><p>Open Settings, Apps, Installed apps, find <b>Dictum</b> and choose Uninstall. Your settings live in <code>%APPDATA%\Dictum</code> and your keys in Credential Manager; both can be deleted too.</p></div></li>
     </ol>
   </div>
 </main>
@@ -114,9 +137,9 @@
   <div class="wrap">
     <span>Dictum</span>
     <span class="sp"></span>
-    <a href="/guide">Setup guide</a>
+    <a href="/guide" data-os-link>Setup guide</a>
     <a href="/privacy">Privacy</a>
-    <a href="/download">Download</a>
+    <a href="/download" data-os-link>Download</a>
   </div>
 </footer>
 <script src="/site.js"></script>

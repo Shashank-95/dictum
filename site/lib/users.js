@@ -24,8 +24,9 @@ export async function recordSignIn(user) {
   await write({ ...old, sub: user.sub, name: user.name, email: user.email, picture: user.picture, lastSignIn: now });
 }
 
-export async function recordDownload(user) {
+export async function recordDownload(user, os) {
   const now = new Date().toISOString();
   const old = (await read(user.sub)) || { sub: user.sub, name: user.name, email: user.email, firstSignIn: now, downloads: 0 };
-  await write({ ...old, downloads: (old.downloads || 0) + 1, lastDownload: now });
+  const byOs = { ...(old.downloadsByOs || {}), [os]: ((old.downloadsByOs || {})[os] || 0) + 1 };
+  await write({ ...old, downloads: (old.downloads || 0) + 1, downloadsByOs: byOs, lastDownload: now, lastOs: os });
 }

@@ -4,15 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dictum - Say it. It's written.</title>
-<meta name="description" content="Dictum turns speech into clean, finished text in any Mac app. Hold a key, talk, let go. Free, on your own keys.">
+<meta name="description" content="Dictum turns speech into clean, finished text in any app on your Mac or Windows PC. Hold a key, talk, let go. Free, on your own keys.">
 <meta property="og:title" content="Dictum - Say it. It's written.">
-<meta property="og:description" content="Voice dictation for Mac that removes the ums, applies your corrections and types where your cursor is.">
+<meta property="og:description" content="Voice dictation for Mac and Windows that removes the ums, applies your corrections and types where your cursor is.">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#f6f4ef">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="/os.js"></script>
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/home.css">
 </head>
@@ -30,7 +31,7 @@
       <a href="#everywhere">Where it works</a>
       <a href="/guide">Setup guide</a>
     </nav>
-    <a class="btn solid small" href="/download">Download</a>
+    <a class="btn solid small" href="/download" data-os-link>Download</a>
   </div>
 </header>
 
@@ -39,17 +40,18 @@
 <section class="hero">
   <canvas class="ink" id="ink" aria-hidden="true"></canvas>
   <div class="wrap">
-    <div class="kicker rise" style="--d:0">Voice dictation for Mac</div>
+    <div class="kicker rise" style="--d:0">Voice dictation for <span class="os-mac on-desktop">Mac</span><span class="os-win on-desktop">Windows</span><span class="on-mobile">Mac and Windows</span></div>
     <h1><span class="rise" style="--d:1">Say it.</span><br><em class="rise" style="--d:2">It's written.</em></h1>
     <p class="sub rise" style="--d:3">Hold a key, talk, let go. Finished text lands wherever your cursor is.</p>
     <div class="cta rise" style="--d:4">
-      <a class="btn solid" href="/download">
+      <a class="btn solid" href="/download" data-os-link>
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v8.5M4.5 7.5 8 11l3.5-3.5M3 13.5h10"/></svg>
-        Download for Mac
+        <span class="on-desktop"><span class="os-mac">Download for Mac</span><span class="os-win">Download for Windows</span></span><span class="on-mobile">Get Dictum</span>
       </a>
       <a class="btn line" href="#try">Try it right here</a>
     </div>
-    <p class="fine rise" style="--d:5">Free. Apple Silicon, macOS 14 or later.</p>
+    <p class="fine rise" style="--d:5"><span class="on-desktop"><span class="os-mac">Free. Apple Silicon, macOS 14 or later.</span><span class="os-win">Free. Windows 10 and 11.</span>
+      <button class="also os-mac" data-set-os="win">Also on Windows</button><button class="also os-win" data-set-os="mac">Also on Mac</button></span><span class="on-mobile">Free. For Mac and Windows computers.</span></p>
   </div>
 </section>
 
@@ -65,7 +67,7 @@
       <div class="heard" id="heard"></div>
       <div class="written" id="written"></div>
       <div class="pill" id="pill"><canvas></canvas></div>
-      <div class="keycap" id="keycap"><kbd id="key">&#8997; option</kbd><span id="key-hint">hold to talk</span></div>
+      <div class="keycap" id="keycap"><kbd id="key"><span class="os-mac">&#8997; option</span><span class="os-win">alt</span></kbd><span id="key-hint">hold to talk</span></div>
       <div class="talk" id="talk" hidden>
         <button class="hold" id="hold" aria-label="Hold to talk">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
@@ -157,7 +159,7 @@
       </div>
       <div class="tile lock reveal">
         <div class="art"><div class="pill static" id="lock-pill"><canvas></canvas><span class="lk"><svg viewBox="0 0 12 14" fill="currentColor"><rect x="1" y="6" width="10" height="7.5" rx="2"/><path d="M3.5 6V4.2a2.5 2.5 0 0 1 5 0V6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><b id="lock-time">0:00</b></span></div>
-          <div class="taps"><kbd id="tap1">&#8997;</kbd><kbd id="tap2">&#8997;</kbd></div></div>
+          <div class="taps"><kbd id="tap1"><span class="os-mac">&#8997;</span><span class="os-win">Alt</span></kbd><kbd id="tap2"><span class="os-mac">&#8997;</span><span class="os-win">Alt</span></kbd></div></div>
         <h3>Hands-free</h3><p>Double-tap to lock. Talk as long as you like.</p>
       </div>
       <div class="tile words reveal">
@@ -169,17 +171,17 @@
           <svg viewBox="0 0 520 150" class="path" aria-hidden="true">
             <path d="M92 75 C 200 75, 220 38, 330 38" class="wire"/><path d="M92 75 C 200 75, 220 112, 330 112" class="wire"/>
             <path d="M92 75 C 200 75, 220 38, 330 38" class="pulse p1"/><path d="M92 75 C 200 75, 220 112, 330 112" class="pulse p2"/>
-            <g class="node"><rect x="20" y="53" width="72" height="44" rx="12"/><text x="56" y="80">Your Mac</text></g>
+            <g class="node"><rect x="20" y="53" width="72" height="44" rx="12"/><text x="56" y="80" class="os-mac">Your Mac</text><text x="56" y="80" class="os-win">Your PC</text></g>
             <g class="node"><rect x="330" y="18" width="92" height="40" rx="12"/><text x="376" y="43">Groq</text></g>
             <g class="node"><rect x="330" y="92" width="92" height="40" rx="12"/><text x="376" y="117">Deepgram</text></g>
             <g class="node ghost"><rect x="440" y="55" width="66" height="40" rx="12"/><text x="473" y="80">Us</text><path d="M446 61 l54 28"/></g>
           </svg>
         </div>
-        <h3>Your voice never touches us</h3><p>Audio goes straight from your Mac to the speech services, under your own free keys. Two engines listen at once, so one slow connection does not hold you up.</p>
+        <h3>Your voice never touches us</h3><p>Audio goes straight from your computer to the speech services, under your own free keys. Two engines listen at once, so one slow connection does not hold you up.</p>
       </div>
       <div class="tile safe reveal">
         <div class="art"><ul class="log" id="log"><li>Send the Q3 deck to Aarav.</li><li>Running ten minutes late.</li><li>Three things for tomorrow...</li></ul></div>
-        <h3>Nothing is lost</h3><p>Every dictation is kept on your Mac. Paste it again or retry.</p>
+        <h3>Nothing is lost</h3><p>Every dictation is kept on your computer. Paste it again or retry.</p>
       </div>
     </div>
   </div>
@@ -190,8 +192,8 @@
     <div class="zero reveal">Free<span>.</span></div>
     <p class="sub reveal">No card, no trial clock. Dictum runs on free speech accounts you set up in two minutes, and the app walks you through it.</p>
     <div class="cta reveal">
-      <a class="btn solid" href="/download">Download for Mac</a>
-      <a class="btn line" href="/guide">See the setup guide</a>
+      <a class="btn solid" href="/download" data-os-link><span class="on-desktop"><span class="os-mac">Download for Mac</span><span class="os-win">Download for Windows</span></span><span class="on-mobile">Get Dictum</span></a>
+      <a class="btn line" href="/guide" data-os-link>See the setup guide</a>
     </div>
   </div>
 </section>
@@ -200,9 +202,11 @@
   <div class="narrow">
     <div class="faq reveal">
       <details><summary>Why do I need to sign in with Google?</summary><p>Only to download. It tells us who has the app so we can reach you about important updates. The app itself never asks you to sign in, and your dictations are not linked to your account.</p></details>
-      <details><summary>Which Macs does it run on?</summary><p>Macs with Apple Silicon (M1 or newer) on macOS 14 Sonoma or later. Intel Macs and Windows are not supported yet.</p></details>
-      <details><summary>Why does macOS warn me the first time I open it?</summary><p>Dictum is not yet registered with Apple's paid developer programme, so macOS asks you to confirm once. The download page shows the two clicks it takes.</p></details>
-      <details><summary>Why does it need Accessibility permission?</summary><p>That permission is how any Mac app notices a key held down in another app and places text at your cursor. Dictum uses it for those two things only.</p></details>
+      <details><summary>Which computers does it run on?</summary><p><span class="os-mac">Macs with Apple Silicon (M1 or newer) on macOS 14 Sonoma or later. A Windows version is also available.</span><span class="os-win">64-bit Windows 10 and 11 PCs, including the newer Snapdragon laptops. A Mac version is also available.</span></p></details>
+      <details class="os-mac"><summary>Why does macOS warn me the first time I open it?</summary><p>Dictum is not yet registered with Apple's paid developer programme, so macOS asks you to confirm once. The download page shows the two clicks it takes.</p></details>
+      <details class="os-win"><summary>Why does Windows warn me when I run the installer?</summary><p>Dictum is new and not yet code-signed, so Windows SmartScreen asks you to confirm once: More info, then Run anyway. The download page shows it step by step.</p></details>
+      <details class="os-mac"><summary>Why does it need Accessibility permission?</summary><p>That permission is how any Mac app notices a key held down in another app and places text at your cursor. Dictum uses it for those two things only.</p></details>
+      <details class="os-win"><summary>Does it need administrator rights?</summary><p>No. Dictum installs just for you and runs without them. Windows does not let ordinary apps type into apps running as administrator, so in those Dictum copies the text for you to paste.</p></details>
       <details><summary>Does it work offline?</summary><p>No. Recognition happens on the speech services. If the connection drops mid-dictation, your recording is kept and you can retry it from the menu.</p></details>
       <details><summary>Is it really free?</summary><p>Yes. The speech providers' free plans have daily limits, and on a heavy day Dictum falls back to a simpler clean-up instead of stopping.</p></details>
     </div>

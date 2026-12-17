@@ -239,7 +239,7 @@
     } else {
       appName.textContent = 'Your turn';
       $('demo-note').textContent = 'This preview runs in your browser, which does the listening. Nothing is sent to us.';
-      say(touch ? 'Hold the button and say a sentence' : 'Hold the button, or hold your <b>&#8997; Option</b> key, and say a sentence');
+      say(touch ? 'Hold the button and say a sentence' : 'Hold the button, or hold your <b>' + (document.documentElement.dataset.os === 'win' ? 'Alt' : '&#8997; Option') + '</b> key, and say a sentence');
     }
   }
   $('mode-watch').onclick = () => setMode('watch');
@@ -248,7 +248,7 @@
   holdBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); holdBtn.setPointerCapture(e.pointerId); startHold(); });
   holdBtn.addEventListener('pointerup', endHold); holdBtn.addEventListener('pointercancel', endHold);
   addEventListener('keydown', (e) => { if (e.key === 'Alt' && mode === 'try' && stageVisible && !e.repeat) { e.preventDefault(); startHold(); } });
-  addEventListener('keyup', (e) => { if (e.key === 'Alt') endHold(); });
+  addEventListener('keyup', (e) => { if (e.key === 'Alt') { if (mode === 'try') e.preventDefault(); endHold(); } });   // no browser menu on Windows
   addEventListener('blur', endHold);
 
   // ---- before / after -------------------------------------------------------------

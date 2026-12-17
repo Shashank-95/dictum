@@ -57,9 +57,11 @@ def build(platform):
     steps = STEPS[platform]
     page = _PAGE
     if "ax" not in steps:
-        a, b = page.index("<!--AX-->"), page.index("<!--/AX-->") + len("<!--/AX-->")
-        page = page[:a] + page[b:]
-    page = page.replace("<!--AX-->", "").replace("<!--/AX-->", "")
+        for start, end in (("<!--AX-->", "<!--/AX-->"), ("/*AX*/", "/*/AX*/")):
+            a, b = page.index(start), page.index(end) + len(end)
+            page = page[:a] + page[b:]
+    for mark in ("<!--AX-->", "<!--/AX-->", "/*AX*/", "/*/AX*/"):
+        page = page.replace(mark, "")
     total = len(steps)
     for mark, name in (("MIC", "mic"), ("AX", "ax"), ("GROQ", "groq"), ("DG", "deepgram"), ("TRY", "try")):
         if name in steps:
@@ -315,7 +317,7 @@ function go(n){
 }
 function setStatus(id, cls, text){ const el = $(id); el.className = 'status ' + cls; el.lastElementChild.textContent = text; }
 function askMic(){ setStatus('mic-status','wait',__MIC_WAIT__); send('mic'); }
-function askAx(){ setStatus('ax-status','wait','Waiting for the switch in System Settings'); send('ax'); }
+/*AX*/function askAx(){ setStatus('ax-status','wait','Waiting for the switch in System Settings'); send('ax'); }/*/AX*/
 function manual(service){ const m = $('manual-' + service); m.classList.add('on'); send('focus'); setTimeout(() => $('in-' + service).focus(), 60); }
 function saveKey(service){ send('key', {service, key: $('in-' + service).value}); }
 function keyAction(service){ if (state[service]) go(STEPS[service] + 1); else send('open', {what: service}); }
