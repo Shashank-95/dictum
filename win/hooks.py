@@ -120,9 +120,8 @@ class Hooks:
                 return True
             return False
         if ev.vkCode == w32.VK_ESCAPE and self._down:
-            if is_down:
-                self._clean = False
-                self._post("escape")
+            if is_down:                               # the app never sees this Esc, so the Alt press
+                self._post("escape")                  # stays "clean" and its release is masked as usual
             return True                               # cancel, not Alt+Esc (see the module notes)
         if is_down:
             if self._down:
