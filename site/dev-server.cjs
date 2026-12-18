@@ -1,4 +1,4 @@
-// Local preview of the static pages (no sign-in, no downloads): node dev-server.js
+// Local preview of the static pages (no sign-in, no downloads): node dev-server.cjs
 const http = require('http'), fs = require('fs'), path = require('path');
 const root = path.join(__dirname, 'public');
 const types = {'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.json':'application/json','.png':'image/png'};
