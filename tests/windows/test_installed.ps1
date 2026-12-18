@@ -42,7 +42,7 @@ Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll", CharSe
 # The setup window can take a while: WebView2 may fail its first start and reopen.
 function SetupShown {
     for ($i = 0; $i -lt 90; $i++) {
-        if ([W.U]::FindWindowW($null, "Set up Dictum") -ne [System.IntPtr]::Zero) { return $true }
+        if ([W.U]::FindWindowW([NullString]::Value, "Set up Dictum") -ne [System.IntPtr]::Zero) { return $true }
         Start-Sleep -Milliseconds 500
     }
     return $false
