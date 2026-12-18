@@ -105,6 +105,9 @@ class HomeWindow(HomeLogic):
         self._ready = False
         self.failed = False
         self._out = queue.Queue()
+        # pywebview's evaluate_js waits for its answer and is not safe to call from
+        # two threads at once (replies, the poll and tests all use it): one at a time.
+        self._js_lock = threading.Lock()
 
     def run(self):
         import webview
@@ -140,12 +143,14 @@ class HomeWindow(HomeLogic):
 
         def check(name, ok, detail=""):
             results.append([name, bool(ok), str(detail)[:200]])
+            self._log(f"home self-check: {'ok' if ok else 'FAILED'} {name}")
 
         def ev(code):
-            try:
-                return self._window.evaluate_js(code)
-            except Exception as e:
-                return f"error: {e}"
+            with self._js_lock:
+                try:
+                    return self._window.evaluate_js(code)
+                except Exception as e:
+                    return f"error: {e}"
 
         def wait_for(code, seconds=10):
             end = time.time() + seconds
@@ -197,6 +202,7 @@ class HomeWindow(HomeLogic):
         check("nothing spills sideways", wide is False, wide)
         with open(out_path, "w", encoding="utf-8") as f:
             json.dump(results, f)
+        self._log("home window: self-check done")
         self._window.destroy()
 
     def _closing(self):
@@ -243,10 +249,11 @@ class HomeWindow(HomeLogic):
 
     def _js(self, code):
         if self._window is not None and self._ready:
-            try:
-                self._window.evaluate_js(code)
-            except Exception:
-                pass
+            with self._js_lock:
+                try:
+                    self._window.evaluate_js(code)
+                except Exception:
+                    pass
 
     def _play(self, path):
         try:

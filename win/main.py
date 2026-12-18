@@ -228,6 +228,8 @@ def run_home(tab, retried=False):
         ask_open(tab)                                  # the open window comes forward on this tab
         return
     log(f"home window: opening {tab}")
+    if os.environ.get("DICTUM_HOME_TEST"):             # tests only: where is a stuck window stuck?
+        faulthandler.dump_traceback_later(60, exit=False, file=_LOG)
     window = HomeWindow(tab, log)
     window.run()
     if window.failed and not retried:

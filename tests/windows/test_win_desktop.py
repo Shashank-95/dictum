@@ -372,6 +372,10 @@ try:
 except subprocess.TimeoutExpired:
     p.kill()
 check("Home window finishes its checks and closes cleanly", p.returncode == 0, f"exit {p.returncode}")
+if p.returncode != 0:
+    tail = open(config.LOG_FILE, encoding="utf-8").read().splitlines()[-60:] if os.path.exists(config.LOG_FILE) else []
+    for line in tail:
+        print("   home log:", line[:300])
 try:
     for name, ok, detail in json.load(open(result_file, encoding="utf-8")):
         check("Home: " + name, ok, detail)
