@@ -33,6 +33,10 @@ _MODELS = [
     ("openai/gpt-oss-20b",  {"reasoning_effort": "low"}),
 ]
 
+# Hindi script to Hinglish: in tests the gpt-oss models kept every word (formal,
+# dialect, day names) where qwen sometimes translated one, so they go first.
+_MODELS_HINGLISH = [_MODELS[1], _MODELS[2], _MODELS[0]]
+
 _SECTION_WORDS = 320          # clean long dictations in sections of this size
 _cooldown = {}                # model -> unix time until which it is rate-limited
 
@@ -83,21 +87,60 @@ repair a word or phrase in the transcript that is nonsense or does not fit \
 the sentence, where the alternate has a sensible version at that spot, or to \
 restore words the transcript clearly dropped. Never output both versions."""
 
+_HINGLISH = """\
+LANGUAGE: HINGLISH. The speaker talks Hindi, English or a mix of both. Write \
+your whole output ONLY in plain English letters (a to z), the way Indians type \
+Hinglish on WhatsApp. Never output Hindi (Devanagari) or Urdu script, and never \
+use accents or scholarly marks (no \u0101, \u012b, \u1e5b, \u1e41, \u00f1).
+- Transliterate, never translate. Every Hindi word stays that same Hindi word, \
+in English letters, in the order spoken. This holds for formal and rare words \
+(\u092a\u0902\u091c\u0940\u0915\u0943\u0924 panjikrit, \u0909\u092a\u092f\u094b\u0917\u0915\u0930\u094d\u0924\u093e upyogkarta, \u0905\u0928\u0941\u092e\u0924\u093f anumati, \u0915\u0943\u092a\u092f\u093e kripya), for dialect \
+and regional words, which are never turned into standard Hindi (\u0915\u0947 \u0915\u0930\u0948 \u0938\u0948 \
+ke kare se, \u0918\u0923\u093e ghana, \u0915\u093e \u0939\u093e\u0932 \u092c\u093e ka haal ba, \u0905\u092a\u0941\u0928 apun), and for day and month names \
+(\u0917\u0941\u0930\u0941\u0935\u093e\u0930 guruvar, \u092e\u0902\u0917\u0932\u0935\u093e\u0930 mangalvar).
+- Keep every word's exact form and ending as spoken, nasal endings included \
+(khone ke, not khona ke; khwahishen, logon, hotin).
+- Spell words the common everyday way, dropping the silent a: lagta, milna, \
+kisne, matlab, pehla, bhejna (not lagata, milana, kisine, matalab, pahala, \
+bhejana); kya, hai, nahi, kahan, mein, hoon, yaar, bhai, theek, chahiye, \
+karenge, pahunch, saadhe.
+- English words stay English, in normal English spelling, even when the \
+recogniser wrote them in Hindi script (\u092e\u0940\u091f\u093f\u0902\u0917 meeting, \u0915\u094d\u0932\u093e\u0907\u0902\u091f client, \u091f\u093e\u0907\u092e time, \
+\u0930\u093f\u092a\u094b\u0930\u094d\u091f report, \u092b\u094d\u0930\u093e\u0907\u0921\u0947 Friday).
+- Hindi fillers are disfluencies too: \u0905\u0902, \u0939\u092e\u094d\u092e, and matlab or "wo kya hai na" used as filler.
+- Numbers: digits where English text would use them (27%, \u20b925,000, 2 lakh).
+Example: \u0915\u0932 \u0915\u0940 \u092e\u0940\u091f\u093f\u0902\u0917 \u0915\u0948\u0902\u0938\u0932 \u0915\u0930 \u0926\u094b, \u0939\u092e \u092b\u094d\u0930\u093e\u0907\u0921\u0947 \u0915\u094b \u0938\u093f\u0902\u0915 \u0915\u0930\u0947\u0902\u0917\u0947 \
+-> Kal ki meeting cancel kar do, hum Friday ko sync karenge.
+Example: \u0905\u0902, \u092e\u0924\u0932\u092c, \u092e\u0941\u091d\u0947 \u0925\u094b\u0921\u093c\u093e \u091f\u093e\u0907\u092e \u091a\u093e\u0939\u093f\u090f -> Mujhe thoda time chahiye.
+
+"""
+
 _LANGUAGE = {
     "en": "Keep the speaker's own wording, tone and language; keep Hindi or "
           "Hinglish words as spoken.",
-    "hinglish": "The speaker talks Hindi, English or a mix of both (Hinglish). "
-                "Write everything in English letters, the way Indians type "
-                "Hinglish in chat: Hindi words in their usual everyday spellings "
-                "(kya, hai, nahi, kahan, mein, hoon, yaar, bhai, karenge, "
-                "pahunch), English words in normal English spelling, including "
-                "English words the recogniser wrote in Hindi script (\u092e\u0940\u091f\u093f\u0902\u0917 "
-                "is meeting, \u092b\u094d\u0930\u093e\u0907\u0921\u0947 is Friday). Never translate: every "
-                "Hindi word stays Hindi and every English word stays English, in "
-                "the order spoken. The output contains no Hindi script. Example: "
-                "\u0915\u0932 \u0915\u0940 \u092e\u0940\u091f\u093f\u0902\u0917 \u0915\u0948\u0902\u0938\u0932 \u0915\u0930 \u0926\u094b \u0939\u092e \u092b\u094d\u0930\u093e\u0907\u0921\u0947 \u0915\u094b \u0938\u093f\u0902\u0915 \u0915\u0930\u0947\u0902\u0917\u0947 becomes "
-                "\"Kal ki meeting cancel kar do, hum Friday ko sync karenge.\"",
+    "hinglish": "Keep the speaker's own wording and tone, and follow the "
+                "HINGLISH rules at the top.",
 }
+
+# Said again next to the text: smaller models follow a rule there far more reliably.
+_REMINDER = {
+    "en": "",
+    "hinglish": "\n\n(Write it in Hinglish: plain English letters only, every word "
+                "kept as spoken, nothing translated.)",
+}
+
+# Scholarly transliteration marks some models add anyway, as plain letters.
+_PLAIN = str.maketrans({
+    "\u0101": "aa", "\u012b": "ee", "\u016b": "oo", "\u1e5b": "ri", "\u1e5d": "ri", "\u1e41": "n", "\u1e43": "m",
+    "\u00f1": "n", "\u1e45": "n", "\u1e47": "n", "\u015b": "sh", "\u1e63": "sh", "\u1e6d": "t", "\u1e0d": "d",
+    "\u1e25": "h", "\u0100": "Aa", "\u012a": "Ee", "\u016a": "Oo", "\u015a": "Sh", "\u1e5a": "Ri",
+    "\u0303": "", "\u0310": "", "\u0301": "", "\u0300": "", "\u0304": "", "\u0306": "",
+})
+
+
+def plain_letters(text):
+    return text.translate(_PLAIN)
+
 
 _CONTEXT = {
     "chat":  "Destination: a chat app. Keep it conversational, the way the "
@@ -262,10 +305,11 @@ def _plausible(raw, cleaned, known="", rescripted=False):
     return True
 
 
-def _call(model, extra, system, text, alt, timeout, attempt=0):
+def _call(model, extra, system, text, alt, timeout, attempt=0, reminder=""):
     user = f"<transcript>\n{text}\n</transcript>"
     if alt:
         user += f"\n<alternate>\n{alt}\n</alternate>"
+    user += reminder
     body = {
         "model": model,
         "messages": [
@@ -303,7 +347,8 @@ def budget(words):
     return 2.5 + words / 50.0
 
 
-def _clean_section(text, alt, system, known, log, rescripted=False):
+def _clean_section(text, alt, system, known, log, rescripted=False, reminder=""):
+    order = _MODELS_HINGLISH if rescripted else _MODELS
     """
     Race the models: the first starts now, the next joins if there is no answer
     after STAGGER (on a fresh connection), and the first plausible answer wins.
@@ -313,8 +358,8 @@ def _clean_section(text, alt, system, known, log, rescripted=False):
     limit = budget(words)
     deadline = time.time() + limit
     timeout = (2.5, limit)
-    models = [m for m in _MODELS if _cooldown.get(m[0], 0) <= time.time()]
-    if models and models[0][0] == _MODELS[0][0]:
+    models = [m for m in order if _cooldown.get(m[0], 0) <= time.time()]
+    if models and models[0][0] == order[0][0]:
         # A stall is usually the connection, not the model: give the best model
         # a second try on a fresh connection before settling for a weaker one.
         models.insert(1, models[0])
@@ -323,7 +368,10 @@ def _clean_section(text, alt, system, known, log, rescripted=False):
     def run(i, model, extra):
         t0 = time.time()
         try:
-            res = _call(model, extra, system, text, alt, timeout, attempt=i)
+            res = _call(model, extra, system, text, alt, timeout, attempt=i, reminder=reminder)
+            if rescripted:
+                res = plain_letters(res)
+                res = res[:1].upper() + res[1:]
             out.put((model, res, time.time() - t0, None))
         except Exception as e:
             out.put((model, None, time.time() - t0, e))
@@ -381,7 +429,7 @@ def cleanup(text, bundle_id="", log=lambda m: None, alt=None):
     if not use_llm:
         return local(text)
 
-    system = _SYSTEM.format(
+    system = (_HINGLISH if lang == "hinglish" else "") + _SYSTEM.format(
         terms=", ".join(terms) if terms else "(none)",
         context=_CONTEXT[app_kind(bundle_id)],
         language=_LANGUAGE[lang],
@@ -393,7 +441,8 @@ def cleanup(text, bundle_id="", log=lambda m: None, alt=None):
     results = [None] * len(parts)
 
     def work(i):
-        results[i] = _clean_section(parts[i], alt, system, known, log, rescript)
+        results[i] = _clean_section(parts[i], alt, system, known, log, rescript,
+                                    _REMINDER[lang] if rescript else "")
 
     if len(parts) == 1:
         work(0)

@@ -54,12 +54,49 @@ _SHORT = {"left_alt": "Left Alt", "right_alt": "Right Alt", "right_ctrl": "Right
 
 
 def ask_open(tab):
-    """Called by a second --home process: ask the open window to come forward."""
+    """
+    Called by a second --home process: the open window switches to `tab`, and
+    this process (the one the person just launched, which Windows lets take
+    focus) brings that window forward with Windows' own calls. The open window
+    never moves itself from a background thread: in pywebview that can deadlock
+    with a page script call.
+    """
     try:
         with open(REQUEST, "w", encoding="utf-8") as f:
             json.dump({"tab": tab, "t": time.time()}, f)
     except OSError:
         pass
+    try:
+        _bring_forward()
+    except Exception:
+        pass
+
+
+def _bring_forward():
+    import ctypes
+    from ctypes import wintypes
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    found = []
+    proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+    def each(hwnd, _):
+        if not user32.IsWindowVisible(hwnd):
+            return True
+        title = ctypes.create_unicode_buffer(64)
+        user32.GetWindowTextW(hwnd, title, 64)
+        cls = ctypes.create_unicode_buffer(128)
+        user32.GetClassNameW(hwnd, cls, 128)
+        if title.value == TITLE and cls.value.startswith("WindowsForms"):
+            found.append(hwnd)
+            return False
+        return True
+    user32.EnumWindows(proc(each), 0)
+    if not found:
+        return
+    hwnd = found[0]
+    if user32.IsIconic(hwnd):
+        user32.ShowWindow(hwnd, 9)                     # SW_RESTORE
+    user32.SetForegroundWindow(hwnd)
 
 
 def _app_path():
@@ -237,22 +274,7 @@ class HomeWindow(HomeLogic):
                 os.remove(REQUEST)
             except (OSError, ValueError):
                 continue
-            self.event("tab", {"tab": req.get("tab") or "history"})
-            # Each of these waits on the window's own thread, as evaluate_js does: two at
-            # once can wait on each other for ever, so they share evaluate_js's lock.
-            with self._js_lock:
-                try:
-                    self._window.restore()
-                    self._window.show()
-                    self._window.on_top = True         # Windows only lets a window jump forward like this
-                except Exception:
-                    pass
-            time.sleep(0.15)
-            with self._js_lock:
-                try:
-                    self._window.on_top = False
-                except Exception:
-                    pass
+            self.event("tab", {"tab": req.get("tab") or "history"})   # the new launch brings us forward
 
     # -- what HomeLogic needs ----------------------------------------------------------------
 
