@@ -31,7 +31,7 @@ import dictionary
 import library
 from version import SITE, VERSION
 
-LANGS = [("en", "English"), ("hinglish", "Hindi + English")]
+LANGS = [("en", "English"), ("hinglish", "Hinglish")]
 _SETTINGS = ("hotkey", "language", "cleanup", "restore_clipboard", "history", "keep_audio_days")
 
 

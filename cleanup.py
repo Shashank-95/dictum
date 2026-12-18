@@ -21,6 +21,7 @@ import threading
 import time
 
 import config
+import hinglish
 import transcribe
 
 _URL = "https://api.groq.com/openai/v1/chat/completions"
@@ -65,8 +66,7 @@ a passage repeated verbatim, or stock phrases such as "thanks for watching".
 sounds like one of these (for example a name split into ordinary words), \
 write it exactly as spelled here. Never insert one where nothing similar was \
 said.
-6. Punctuate and capitalise as a careful writer would. Keep the speaker's \
-own wording, tone and language; keep Hindi or Hinglish words as spoken. Use \
+6. Punctuate and capitalise as a careful writer would. {language} Use \
 digits for numbers with units, money, times and percentages.
 7. Structure. If the speaker enumerates ("first... second...", "one... \
 two...", "point one..."), write a numbered list, one item per line as \
@@ -82,6 +82,22 @@ the same audio. The transcript is the primary text. Use the alternate only to \
 repair a word or phrase in the transcript that is nonsense or does not fit \
 the sentence, where the alternate has a sensible version at that spot, or to \
 restore words the transcript clearly dropped. Never output both versions."""
+
+_LANGUAGE = {
+    "en": "Keep the speaker's own wording, tone and language; keep Hindi or "
+          "Hinglish words as spoken.",
+    "hinglish": "The speaker talks Hindi, English or a mix of both (Hinglish). "
+                "Write everything in English letters, the way Indians type "
+                "Hinglish in chat: Hindi words in their usual everyday spellings "
+                "(kya, hai, nahi, kahan, mein, hoon, yaar, bhai, karenge, "
+                "pahunch), English words in normal English spelling, including "
+                "English words the recogniser wrote in Hindi script (\u092e\u0940\u091f\u093f\u0902\u0917 "
+                "is meeting, \u092b\u094d\u0930\u093e\u0907\u0921\u0947 is Friday). Never translate: every "
+                "Hindi word stays Hindi and every English word stays English, in "
+                "the order spoken. The output contains no Hindi script. Example: "
+                "\u0915\u0932 \u0915\u0940 \u092e\u0940\u091f\u093f\u0902\u0917 \u0915\u0948\u0902\u0938\u0932 \u0915\u0930 \u0926\u094b \u0939\u092e \u092b\u094d\u0930\u093e\u0907\u0921\u0947 \u0915\u094b \u0938\u093f\u0902\u0915 \u0915\u0930\u0947\u0902\u0917\u0947 becomes "
+                "\"Kal ki meeting cancel kar do, hum Friday ko sync karenge.\"",
+}
 
 _CONTEXT = {
     "chat":  "Destination: a chat app. Keep it conversational, the way the "
@@ -219,7 +235,7 @@ def _sections(text):
 _WORD = re.compile(r"[^\W\d_]+")
 
 
-def _plausible(raw, cleaned, known=""):
+def _plausible(raw, cleaned, known="", rescripted=False):
     """
     Guard against the model dropping, summarising, answering or inventing.
     `known` is any other text the reply may legitimately draw words from
@@ -234,6 +250,10 @@ def _plausible(raw, cleaned, known=""):
         return False                      # more than a self-correction removes
     if c > r * 1.35 + 12:
         return False                      # grew: an answer or an essay
+    if rescripted:
+        # Hindi script in, English letters out: words cannot be compared one by
+        # one, but no Hindi script may be left and the length checks above hold.
+        return not hinglish.has_hindi(cleaned)
     heard = set(w.lower() for w in _WORD.findall(raw + " " + known))
     said = [w.lower() for w in _WORD.findall(cleaned)]
     new = sum(1 for w in said if w not in heard)
@@ -283,7 +303,7 @@ def budget(words):
     return 2.5 + words / 50.0
 
 
-def _clean_section(text, alt, system, known, log):
+def _clean_section(text, alt, system, known, log, rescripted=False):
     """
     Race the models: the first starts now, the next joins if there is no answer
     after STAGGER (on a fresh connection), and the first plausible answer wins.
@@ -332,7 +352,7 @@ def _clean_section(text, alt, system, known, log):
                 launch()
             continue
         running -= 1
-        if err is None and _plausible(text, res, known):
+        if err is None and _plausible(text, res, known, rescripted):
             log(f"cleanup {model} ok in {dt:.2f}s")
             return res
         if err is None:
@@ -351,14 +371,20 @@ def cleanup(text, bundle_id="", log=lambda m: None, alt=None):
     """Returns the cleaned text. Never raises, never returns less than it got."""
     terms, repl = config.dictionary()
     words = len(text.split())
+    lang = "hinglish" if config.get("language") == "hinglish" else "en"
+    rescript = lang == "hinglish" and (hinglish.has_hindi(text) or hinglish.has_hindi(alt or ""))
 
-    use_llm = config.get("cleanup") and config.get_key("groq") and words >= 4
+    def local(t):
+        return basic_clean(hinglish.to_latin(t) if lang == "hinglish" else t, terms, repl)
+
+    use_llm = config.get("cleanup") and config.get_key("groq") and (words >= 4 or rescript)
     if not use_llm:
-        return basic_clean(text, terms, repl)
+        return local(text)
 
     system = _SYSTEM.format(
         terms=", ".join(terms) if terms else "(none)",
         context=_CONTEXT[app_kind(bundle_id)],
+        language=_LANGUAGE[lang],
     )
     parts = _sections(text)
     if len(parts) > 1:
@@ -367,7 +393,7 @@ def cleanup(text, bundle_id="", log=lambda m: None, alt=None):
     results = [None] * len(parts)
 
     def work(i):
-        results[i] = _clean_section(parts[i], alt, system, known, log)
+        results[i] = _clean_section(parts[i], alt, system, known, log, rescript)
 
     if len(parts) == 1:
         work(0)
@@ -380,6 +406,6 @@ def cleanup(text, bundle_id="", log=lambda m: None, alt=None):
 
     out = []
     for raw, cleaned in zip(parts, results):
-        out.append(cleaned if cleaned else basic_clean(raw, terms, repl))
+        out.append(cleaned if cleaned else local(raw))
     joined = "\n\n".join(out) if len(out) > 1 else out[0]
     return apply_dictionary(joined, terms, repl)

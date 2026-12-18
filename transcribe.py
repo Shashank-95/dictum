@@ -342,6 +342,8 @@ def _whisper(pcm, terms, lang):
     data = {"model": WHISPER, "temperature": "0", "response_format": "verbose_json"}
     if lang == "en":
         data["language"] = "en"
+    elif lang == "hinglish":
+        data["language"] = "hi"                # never Urdu script; clean-up writes it in English letters
     prompt = _whisper_prompt(terms)
     if prompt:
         data["prompt"] = prompt

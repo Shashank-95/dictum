@@ -903,7 +903,7 @@ const Settings = {
     $('s-body').innerHTML =
       '<div class="set-group"><h2>Dictation</h2>' +
         '<div class="set"><div class="l"><b>Hotkey</b><small>Hold it to talk, double-tap it for hands-free.</small></div>' + sel('hotkey', INFO.hotkeys, s.hotkey) + '</div>' +
-        '<div class="set"><div class="l"><b>Language</b><small>Hindi + English keeps Hinglish words as you say them.</small></div><div class="seg" data-seg="language">' +
+        '<div class="set"><div class="l"><b>Language</b><small>Hinglish keeps your Hindi words as you say them, written in English letters. English always writes English.</small></div><div class="seg" data-seg="language">' +
           INFO.languages.map(([v, l]) => '<button data-v="' + v + '" class="' + (s.language === v ? 'on' : '') + '">' + esc(l) + '</button>').join('') + '</div></div>' +
         '<div class="set"><div class="l"><b>Smart clean-up</b><small>Removes ums and repeats, applies your corrections and formats lists.</small></div>' + sw('cleanup', s.cleanup) + '</div>' +
         '<div class="set"><div class="l"><b>Keep my clipboard</b><small>Puts back whatever you had copied after Dictum types.</small></div>' + sw('restore_clipboard', s.restore_clipboard) + '</div>' +
