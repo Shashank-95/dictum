@@ -134,18 +134,54 @@ _FILLERS = re.compile(r"(?<![\w'])(um+|uh+|uhm+|erm+|hmm+|mhm)(?![\w'])[,.]?\s*"
 _REPEAT  = re.compile(r"\b(\w+)(?:[,]?\s+\1\b)+", re.I)
 
 
+# Whole words only. A word is not matched as the start of a contraction ("don"
+# in "don't") but is matched before a possessive ("John" in "John's").
+_LEFT = r"(?<![\w'\u2019])"
+_RIGHT = r"(?!\w)(?!['\u2019](?!s\b)[^\W\d_])"
+
+
+def _fold(s):
+    return re.sub(r"\s+", " ", s.strip()).casefold().replace("\u2019", "'")
+
+
+def _flexible(phrase):
+    """A phrase as a pattern: any run of spaces matches any run, either apostrophe matches."""
+    out = []
+    for part in re.split(r"(\s+)", phrase.strip()):
+        if not part:
+            continue
+        if part.isspace():
+            out.append(r"\s+")
+        else:
+            out.append(re.sub("['\u2019]", "['\u2019]", re.escape(part)))
+    return "".join(out)
+
+
+def apply_corrections(text, repl):
+    """Misspelling -> saved spelling, in one pass, longest misspelling first."""
+    if not repl or not text:
+        return text
+    wrongs = sorted(repl, key=lambda w: len(w), reverse=True)
+    lookup = {}
+    for w in wrongs:
+        lookup.setdefault(_fold(w), repl[w])
+    pattern = re.compile(_LEFT + "(?:" + "|".join(_flexible(w) for w in wrongs) + ")" + _RIGHT, re.I)
+    return pattern.sub(lambda m: lookup.get(_fold(m.group(0)), m.group(0)), text)
+
+
 def apply_dictionary(text, terms, repl):
-    """Deterministic spelling fixes: explicit replacements and split names."""
-    for wrong, right in repl.items():
-        text = re.sub(r"(?<!\w)" + re.escape(wrong) + r"(?!\w)", right, text, flags=re.I)
-    for term in terms:
+    """Deterministic spelling fixes: explicit corrections, then names written the saved way."""
+    text = apply_corrections(text, repl)
+    for term in sorted(terms, key=len, reverse=True):
         # "sky lark" / "Sky-Lark" / "skylark" -> "SkyLark"
         parts = re.findall(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])|\d+", term)
         if len(parts) < 2 and " " not in term:
-            pat = re.escape(term)
+            pat = _flexible(term)
+        elif " " in term or "'" in term or "\u2019" in term:
+            pat = _flexible(term).replace(r"\s+", r"[\s\-]?")
         else:
-            pat = r"[\s\-]?".join(re.escape(p) for p in (parts or [term]))
-        text = re.sub(r"(?<!\w)" + pat + r"(?!\w)", term, text, flags=re.I)
+            pat = r"[\s\-]?".join(re.escape(p) for p in parts)
+        text = re.sub(_LEFT + pat + _RIGHT, lambda m: term, text, flags=re.I)
     return text
 
 

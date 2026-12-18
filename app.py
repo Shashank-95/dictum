@@ -14,6 +14,7 @@ import fcntl
 import os
 import subprocess
 import sys
+import threading
 import time
 
 import numpy as np
@@ -47,6 +48,7 @@ import setup_page
 import updater
 from audio import AudioCapture
 from controller import Controller
+from home_window import HomeWindow
 from indicator import RecordingIndicator
 from onboarding import Onboarding
 from version import VERSION
@@ -57,7 +59,6 @@ _MASK_MOUSEDOWN  = (1 << 1) | (1 << 3)
 _KEY_ESC         = 53
 _GLYPH = {"left_option": "⌥", "right_option": "⌥", "right_command": "⌘",
           "left_control": "⌃", "fn": "fn"}
-_LANGS = {"en": "English", "hinglish": "Hindi + English"}
 STEPS = setup_page.STEPS["mac"]
 
 def _accessibility_trusted(prompt):
@@ -81,10 +82,10 @@ class DictumApp(rumps.App):
             self.title = "D"                # running from source, outside the app bundle
         self._pill = None
         self._setup = None
+        self._home = None
         self._monitors = []
         self.ctl = None            # the shared dictation controller, made once the pill exists
         inject.set_logger(log)
-        config.ensure_dictionary()
         config.secure()
         self._build_menu()
         self._boot = rumps.Timer(self._start, 0.2)
@@ -95,83 +96,47 @@ class DictumApp(rumps.App):
     def _build_menu(self):
         self._hint = rumps.MenuItem("")
         self._update_item = rumps.MenuItem(f"Dictum {VERSION}", callback=None)
-        self._hk_menu = rumps.MenuItem("Hotkey")
-        for name, (label, _code, _flag) in hotkey.KEYS.items():
-            item = rumps.MenuItem(label, callback=self._pick_hotkey)
-            item._vt = name
-            self._hk_menu.add(item)
-        self._lang_menu = rumps.MenuItem("Language")
-        for name, label in _LANGS.items():
-            item = rumps.MenuItem(label, callback=self._pick_language)
-            item._vt = name
-            self._lang_menu.add(item)
-        self._cleanup_item = rumps.MenuItem("Smart clean-up", callback=self._toggle_cleanup)
-        self._clip_item = rumps.MenuItem("Keep my clipboard", callback=self._toggle_clipboard)
-        self._login_item = rumps.MenuItem("Open at login", callback=self._toggle_login)
         self.menu = [
             self._hint, None,
+            rumps.MenuItem("Open Dictum", callback=lambda _: self._show_home("history")),
+            None,
             rumps.MenuItem("Paste last dictation", callback=self._paste_last),
             rumps.MenuItem("Copy last dictation", callback=self._copy_last),
             rumps.MenuItem("Retry last recording", callback=self._retry_last),
-            rumps.MenuItem("Open history", callback=lambda _: self._open(config.HISTORY_FILE)),
             None,
-            self._hk_menu, self._lang_menu, self._cleanup_item, self._clip_item, self._login_item,
-            rumps.MenuItem("Edit dictionary...", callback=lambda _: self._open(config.ensure_dictionary())),
+            rumps.MenuItem("History", callback=lambda _: self._show_home("history")),
+            rumps.MenuItem("Dictionary", callback=lambda _: self._show_home("dictionary")),
+            rumps.MenuItem("Settings...", callback=lambda _: self._show_home("settings")),
             None,
-            rumps.MenuItem("Set up Dictum...", callback=lambda _: self._setup.show(0)),
-            rumps.MenuItem("API keys...", callback=lambda _: self._setup.show(STEPS["groq"])),
-            rumps.MenuItem("Open log", callback=lambda _: self._open(config.LOG_FILE)),
             self._update_item,
             None,
         ]
         self._refresh_menu()
 
-    def _refresh_menu(self):
+    def _show_home(self, tab):
+        if self._home is not None:
+            self._home.show(tab)
+
+    def _open_setup(self, step):
+        if self._setup is None:
+            return
+        self._setup.show(STEPS[step] if step in STEPS else 0)
+
+    def _settings_changed(self, name):
+        if name == "hotkey" and self.ctl is not None:
+            self.ctl.abort()
+        self._refresh_menu()
+
+    def _refresh_menu(self, *_):
         hk = config.get("hotkey")
         if hk not in hotkey.KEYS:
             hk = "left_option"
         label = hotkey.KEYS[hk][0]
         self._hint.title = f"Hold {label} to dictate - double-tap to lock"
-        for item in self._hk_menu.values():
-            item.state = 1 if getattr(item, "_vt", None) == hk else 0
-        for item in self._lang_menu.values():
-            item.state = 1 if getattr(item, "_vt", None) == config.get("language") else 0
-        self._cleanup_item.state = 1 if config.get("cleanup") else 0
-        self._clip_item.state = 1 if config.get("restore_clipboard") else 0
-        self._login_item.state = 1 if autostart.enabled(_bundle()) else 0
         if config.get("onboarded") and config.get("autostart") is None and _bundle().endswith(".app"):
             config.put("autostart", autostart.set_enabled(_bundle(), True))     # on by default after setup
-            self._login_item.state = 1 if autostart.enabled(_bundle()) else 0
         if self._pill is not None:
             self._pill.set_key_glyph(_GLYPH.get(hk, "key"))
-
-    def _pick_hotkey(self, sender):
-        config.put("hotkey", sender._vt)
-        self.ctl.abort()
-        self._refresh_menu()
-
-    def _pick_language(self, sender):
-        config.put("language", sender._vt)
-        self._refresh_menu()
-
-    def _toggle_cleanup(self, _):
-        config.put("cleanup", not config.get("cleanup"))
-        self._refresh_menu()
-
-    def _toggle_clipboard(self, _):
-        config.put("restore_clipboard", not config.get("restore_clipboard"))
-        self._refresh_menu()
-
-    def _toggle_login(self, _):
-        if not _bundle().endswith(".app"):
-            return                          # running from source: nothing to open at login
-        config.put("autostart", autostart.set_enabled(_bundle(), not autostart.enabled(_bundle())))
-        self._refresh_menu()
-
-    def _open(self, path):
-        if not os.path.exists(path):
-            open(path, "a").close()
-        subprocess.Popen(["open", "-t", path])
 
     def _copy_last(self, _):
         self.ctl.copy_last()
@@ -204,7 +169,9 @@ class DictumApp(rumps.App):
         self._pill = RecordingIndicator(on_frame=lambda: self.ctl.frame())
         self.ctl = Controller(self._pill, AudioCapture(), inject, AppHelper.callAfter, log, "\u2318V")
         self._setup = Onboarding(on_change=self._refresh_menu, log=log)
+        self._home = HomeWindow(_bundle(), self._open_setup, self._settings_changed, log=log)
         self._refresh_menu()
+        threading.Thread(target=_housekeeping, daemon=True).start()
         self._install_local_monitors()
         if _accessibility_trusted(prompt=False):
             self._install_monitors()
@@ -277,6 +244,22 @@ class DictumApp(rumps.App):
 
     def _on_mouse(self, _event):
         self.ctl.mouse()
+
+
+def _housekeeping():
+    """Bring old history and dictionary files in, then trim old recordings now and every six hours."""
+    import dictionary
+    import library
+    while True:
+        try:
+            library.migrate()
+            dictionary.entries()
+            n = library.purge()
+            if n:
+                log(f"history: removed {n} old recordings")
+        except Exception as e:
+            log(f"housekeeping error: {e}")
+        time.sleep(6 * 3600)
 
 
 def _bundle():

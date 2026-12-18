@@ -15,9 +15,6 @@ import config
 
 from . import hooks
 
-_LANGS = {"en": "English", "hinglish": "Hindi + English"}
-
-
 def taskbar_is_dark():
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
@@ -58,34 +55,20 @@ class Tray:
         def item(text, name, value=None, **kw):
             return M(text, lambda *_: self._act(name, value), **kw)
 
-        def hotkey_item(key):
-            label = hooks.KEYS[key][0]
-            return item(label, "hotkey", key, checked=lambda _i: config.get("hotkey") == key, radio=True)
-
-        def lang_item(key):
-            return item(_LANGS[key], "language", key, checked=lambda _i: config.get("language") == key,
-                        radio=True)
-
         menu = pystray.Menu(
             M(lambda _i: f"Hold {hooks.KEYS.get(config.get('hotkey'), hooks.KEYS['left_alt'])[0]} "
                          f"to dictate - double-tap to lock", None, enabled=False),
             pystray.Menu.SEPARATOR,
+            item("Open Dictum", "home", "history", default=True),
+            pystray.Menu.SEPARATOR,
             item("Paste last dictation", "paste_last"),
             item("Copy last dictation", "copy_last"),
             item("Retry last recording", "retry_last"),
-            item("Open history", "open_history"),
             pystray.Menu.SEPARATOR,
-            M("Hotkey", pystray.Menu(*[hotkey_item(k) for k in hooks.KEYS])),
-            M("Language", pystray.Menu(*[lang_item(k) for k in _LANGS])),
-            item("Smart clean-up", "toggle", "cleanup", checked=lambda _i: bool(config.get("cleanup"))),
-            item("Keep my clipboard", "toggle", "restore_clipboard",
-                 checked=lambda _i: bool(config.get("restore_clipboard"))),
-            item("Open at login", "autostart", checked=lambda _i: self._act("autostart_state", None)),
-            item("Edit dictionary...", "open_dictionary"),
+            item("History", "home", "history"),
+            item("Dictionary", "home", "dictionary"),
+            item("Settings...", "home", "settings"),
             pystray.Menu.SEPARATOR,
-            item("Set up Dictum...", "setup", "mic", default=True),
-            item("API keys...", "setup", "groq"),
-            item("Open log", "open_log"),
             M(lambda _i: f"Restart to update to {self._update}" if self._update else f"Dictum {self._version}",
               lambda *_: self._act("restart", None), enabled=lambda _i: bool(self._update)),
             pystray.Menu.SEPARATOR,

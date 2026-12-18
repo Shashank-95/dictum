@@ -55,6 +55,7 @@ from .tray import Tray
 
 _MUTEX = "DictumRunning"                # the installer checks this name too
 _SETUP_MUTEX = "DictumSetupWindow"
+_HOME_MUTEX = "DictumHomeWindow"
 _GLYPH = {"left_alt": "Alt", "right_alt": "Alt", "right_ctrl": "Ctrl"}
 STEPS = setup_page.STEPS["win"]
 
@@ -85,12 +86,12 @@ class App:
         self._wndproc = w32.WNDPROC(self._proc)
         self.hwnd = w32.make_window("DictumMain", self._wndproc, parent=w32.HWND_MESSAGE)
         inject.set_logger(log)
-        config.ensure_dictionary()
         self.pill = Pill(on_frame=lambda: self.ctl.frame())
         self.ctl = Controller(self.pill, AudioCapture(), inject, self.post, log, "Ctrl+V")
         self.hooks = hooks.Hooks(post=lambda kind: self.post(self._key_event, kind),
                                  key_name=lambda: config.get("hotkey"))
         self.tray = Tray(self.menu, VERSION)
+        self._hotkey = config.get("hotkey")
         self._refresh()
 
     # -- running work on the UI thread -----------------------------------------------------
@@ -118,6 +119,10 @@ class App:
 
     def _key_event(self, kind):
         if kind == "down":
+            hk = config.get("hotkey")              # it may have been changed in the Home window
+            if hk != self._hotkey:
+                self._hotkey = hk
+                self._refresh()
             self.ctl.hotkey(True)
         elif kind == "up":
             self.ctl.hotkey(False)
@@ -146,22 +151,8 @@ class App:
             self.ctl.copy_last()
         elif name == "retry_last":
             self.ctl.retry_last()
-        elif name == "open_history":
-            self._open(config.HISTORY_FILE)
-        elif name == "open_dictionary":
-            self._open(config.ensure_dictionary())
-        elif name == "open_log":
-            self._open(config.LOG_FILE)
-        elif name == "hotkey":
-            config.put("hotkey", value)
-            self.ctl.abort()
-        elif name == "language":
-            config.put("language", value)
-        elif name == "toggle":
-            config.put(value, not config.get(value))
-        elif name == "autostart":
-            autostart.set_enabled(app_path(), not autostart.enabled(app_path()))
-            config.put("autostart", autostart.enabled(app_path()))
+        elif name == "home":
+            self.open_home(value or "history")
         elif name == "setup":
             self.open_setup(STEPS[value])
         elif name == "restart":
@@ -176,13 +167,11 @@ class App:
         self.pill.set_key_glyph(_GLYPH.get(config.get("hotkey"), "Alt"))
         self.tray.refresh()
 
-    def _open(self, path):
-        if not os.path.exists(path):
-            open(path, "a").close()
-        subprocess.Popen(["notepad.exe", path], close_fds=True)
-
     def open_setup(self, step=0):
         subprocess.Popen(relaunch_args("--setup", str(step)), close_fds=True)
+
+    def open_home(self, tab="history"):
+        subprocess.Popen(relaunch_args("--home", tab), close_fds=True)
 
     def _first_open_step(self):
         if not config.get("mic_ok"):
@@ -205,6 +194,7 @@ class App:
             config.put("autostart", autostart.set_enabled(app_path(), True))
         updater.confirm_started()
         updater.watch(lambda v: self.post(self.tray.update_ready, v), log)
+        threading.Thread(target=_housekeeping, daemon=True).start()
         log(f"ready (Dictum {VERSION} for Windows)")
         w32.message_loop()
 
@@ -213,6 +203,36 @@ class App:
         self.hooks.stop()
         self.tray.stop()
         w32.PostQuitMessage(0)
+
+
+def _housekeeping():
+    """Bring old history and dictionary files in, then trim old recordings now and every six hours."""
+    import dictionary
+    import library
+    while True:
+        try:
+            library.migrate()
+            dictionary.entries()
+            n = library.purge()
+            if n:
+                log(f"history: removed {n} old recordings")
+        except Exception as e:
+            log(f"housekeeping error: {e}")
+        time.sleep(6 * 3600)
+
+
+def run_home(tab, retried=False):
+    from .home_win import HomeWindow, ask_open
+    handle = _mutex(_HOME_MUTEX)
+    if handle is None:
+        ask_open(tab)                                  # the open window comes forward on this tab
+        return
+    log(f"home window: opening {tab}")
+    window = HomeWindow(tab, log)
+    window.run()
+    if window.failed and not retried:
+        w32.CloseHandle(handle)
+        subprocess.Popen(relaunch_args("--home", tab, "--retried"), close_fds=True)
 
 
 def run_setup(step, retried=False):
@@ -241,6 +261,7 @@ def self_test():
     import pystray
     import sounddevice
     import webview
+    import win.home_win
     import win.setup_win
     import win.uia
     import clr                                    # .NET bridge for the setup window
@@ -263,13 +284,18 @@ def self_test():
     if out:
         with open(out, "w", encoding="utf-8") as f:
             f.write(report)
-    _ = (pystray, win.setup_win, win.uia)
+    _ = (pystray, win.home_win, win.setup_win, win.uia)
     return 1 if stray else 0
 
 
 def main(argv):
     if os.environ.get("DICTUM_SELFTEST"):
         return self_test()
+    if "--home" in argv:
+        i = argv.index("--home")
+        tab = argv[i + 1] if len(argv) > i + 1 and argv[i + 1] in ("history", "dictionary", "settings") else "history"
+        run_home(tab, retried="--retried" in argv)
+        return 0
     if "--setup" in argv:
         # The setup window's host (WinForms) manages screen scaling itself: setting it
         # here as well can make Windows rebuild the window while WebView2 is starting.
@@ -286,10 +312,15 @@ def main(argv):
             break
         time.sleep(0.2)                         # the old copy is still closing
     if handle is None:
-        # Already running (perhaps hidden in the tray overflow): show the setup window
-        # so opening Dictum from the Start menu always does something visible.
-        log("already running; opening the setup window")
-        subprocess.Popen(relaunch_args("--setup", "0"), close_fds=True)
+        # Already running (perhaps hidden in the tray overflow): open the Home window,
+        # or setup if it is not finished, so opening Dictum from the Start menu always
+        # does something visible.
+        if config.get("onboarded") and config.keys_configured():
+            log("already running; opening the Home window")
+            subprocess.Popen(relaunch_args("--home", "history"), close_fds=True)
+        else:
+            log("already running; opening the setup window")
+            subprocess.Popen(relaunch_args("--setup", "0"), close_fds=True)
         return 0
     App().run()
     return 0

@@ -22,7 +22,7 @@ DIST="$ROOT/dist"
 APP="$DIST/Dictum.app"
 KEYDIR="$HOME/.dictum-release"
 VERSION="$($PY -c 'from version import VERSION; print(VERSION)')"
-CODE="app.py audio.py autostart.py cleanup.py config.py controller.py hotkey.py indicator.py inject.py keychain.py keys.py onboarding.py pill_model.py setup_logic.py setup_page.py transcribe.py updater.py version.py"
+CODE="app.py audio.py autostart.py cleanup.py config.py controller.py dictionary.py home_logic.py home_page.py home_window.py hotkey.py indicator.py inject.py keychain.py keys.py library.py onboarding.py pill_model.py setup_logic.py setup_page.py transcribe.py updater.py version.py"
 MODE="${1:-all}"
 
 echo "Dictum $VERSION"

@@ -34,9 +34,11 @@ jobs:
           python tests/test_keys.py
       - name: Network failure scenarios
         run: python tests/stress_sim.py quick
+      - name: History and dictionary (storage, rules, many writers at once)
+        run: python tests/test_home.py
       - name: Windows unit checks
         run: python tests/windows/test_win_unit.py
-      - name: Windows desktop checks (keys, typing, pill, setup window)
+      - name: Windows desktop checks (keys, typing, pill, setup and Home windows)
         run: python tests/windows/test_win_desktop.py qa-shots
       - name: Soak (real hooks, pill, typing into Notepad)
         run: python tests/windows/soak_win.py 120

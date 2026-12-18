@@ -5,7 +5,7 @@
 cd "$(dirname "$0")/.."
 APP="$PWD/dist/Dictum.app/Contents/MacOS/Dictum"
 KEY="$HOME/.dictum-release/update_private.pem"
-CODE="app.py audio.py autostart.py cleanup.py config.py controller.py hotkey.py indicator.py inject.py keychain.py keys.py onboarding.py pill_model.py setup_logic.py setup_page.py transcribe.py updater.py version.py"
+CODE="app.py audio.py autostart.py cleanup.py config.py controller.py dictionary.py home_logic.py home_page.py home_window.py hotkey.py indicator.py inject.py keychain.py keys.py library.py onboarding.py pill_model.py setup_logic.py setup_page.py transcribe.py updater.py version.py"
 T="$(mktemp -d)"; UP="$T/Library/Application Support/Dictum/updates"; mkdir -p "$UP" "$T/src"
 cp $CODE "$T/src/"
 sed -i '' 's/^VERSION = .*/VERSION = "9.9.9"/' "$T/src/version.py"

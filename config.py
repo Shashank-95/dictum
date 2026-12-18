@@ -183,33 +183,19 @@ def put(name, value):
 # -- dictionary ------------------------------------------------------------
 
 def ensure_dictionary():
-    os.makedirs(CONFIG_DIR, exist_ok=True)
-    if not os.path.exists(DICT_FILE):
-        with open(DICT_FILE, "w") as f:
-            f.write(_DICT_TEMPLATE)
-    return DICT_FILE
+    """The dictionary file (dictionary.py keeps it; the plain text file of 1.0 is brought in once)."""
+    import dictionary as _d
+    _d.entries()
+    return _d.FILE
 
 
 def dictionary():
-    """Returns (terms, replacements) - terms is a list, replacements a dict."""
-    terms, repl = [], {}
+    """Returns (terms, replacements) for a dictation: terms newest first, replacements a dict."""
+    import dictionary as _d
     try:
-        with open(ensure_dictionary(), "r") as f:
-            for line in f:
-                line = line.strip()
-                if not line or line.startswith("#"):
-                    continue
-                if "=>" in line:
-                    wrong, right = [p.strip() for p in line.split("=>", 1)]
-                    if wrong and right:
-                        repl[wrong] = right
-                        if right not in terms:
-                            terms.append(right)
-                elif line not in terms:
-                    terms.append(line)
+        return _d.for_dictation()
     except Exception:
-        pass
-    return terms[:100], repl
+        return [], {}
 
 
 # -- history ---------------------------------------------------------------

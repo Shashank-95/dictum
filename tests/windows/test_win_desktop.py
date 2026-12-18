@@ -1,7 +1,7 @@
 """
 Windows desktop checks (run on a Windows desktop session, as on GitHub's
 Windows machines). Real Win32: real key presses through SendInput, Notepad as
-the target app, the real pill window and the real setup window. Screenshots
+the target app, the real pill window, the real setup and Home windows. Screenshots
 go to the folder given as the first argument.
 
   python tests/windows/test_win_desktop.py out_dir
@@ -334,6 +334,49 @@ for step in (0, 1, 3):
             break
         user32.PostMessageW(left, WM_CLOSE, 0, 0)
         time.sleep(0.5)
+
+# -- 5. the Home window (History, Dictionary, Settings) --------------------------------------------
+import json  # noqa: E402
+
+import dictionary  # noqa: E402
+import library  # noqa: E402
+import transcribe  # noqa: E402
+import numpy as np  # noqa: E402
+
+config.put("history", True)
+silent = transcribe.to_wav(np.zeros(16000, dtype=np.int16))
+for k, text in enumerate(["Send the Q3 deck to Aarav and Meenakshi.", "Kal ki meeting cancel kar do.", "Three things for tomorrow."]):
+    eid = library.new_id(time.time() - k * 3600)
+    library.save_audio(eid, silent)
+    library.add({"id": eid, "t": time.time() - k * 3600, "text": text, "raw": text.lower(), "app": "Notepad",
+                 "status": "ok", "engine": "groq", "seconds": 1.0})
+dictionary.add("GroMo", "gro mo")
+dictionary.add("Meenakshi")
+result_file = os.path.join(HOME, "home-test.json")
+home_env = dict(env, DICTUM_HOME_TEST=result_file)
+p = subprocess.Popen([sys.executable, "-m", "win.main", "--home", "history"], cwd=ROOT, env=home_env)
+win, started = None, time.time()
+while time.time() - started < 60 and not win:
+    time.sleep(0.5)
+    win = user32.FindWindowW(None, "Dictum")
+check("Home window opens", bool(win), f"after {time.time() - started:.0f} s")
+if win:
+    time.sleep(2.5)
+    dark = page_drawn(win, "home_history")
+    check("Home window shows its page", dark > 500, f"{dark} dark pixels")
+    second = subprocess.Popen([sys.executable, "-m", "win.main", "--home", "settings"], cwd=ROOT, env=env)
+    second.wait(timeout=30)
+    check("a second Home window is not opened", second.returncode == 0 and bool(user32.FindWindowW(None, "Dictum")))
+try:
+    p.wait(timeout=90)
+except subprocess.TimeoutExpired:
+    p.kill()
+check("Home window finishes its checks and closes cleanly", p.returncode == 0, f"exit {p.returncode}")
+try:
+    for name, ok, detail in json.load(open(result_file, encoding="utf-8")):
+        check("Home: " + name, ok, detail)
+except (OSError, ValueError) as e:
+    check("Home window reported its checks", False, repr(e))
 
 log = open(config.LOG_FILE, encoding="utf-8").read() if os.path.exists(config.LOG_FILE) else ""
 bad_lines = [line for line in log.splitlines() if ("error" in line.lower() or "exception" in line.lower())]

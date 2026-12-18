@@ -45,6 +45,29 @@ def frontmost_app():
     return w32.process_name(w32.foreground_pid())
 
 
+_NAMES = {
+    "chrome.exe": "Chrome", "msedge.exe": "Edge", "firefox.exe": "Firefox", "brave.exe": "Brave",
+    "winword.exe": "Word", "excel.exe": "Excel", "powerpnt.exe": "PowerPoint", "outlook.exe": "Outlook",
+    "olk.exe": "Outlook", "onenote.exe": "OneNote", "ms-teams.exe": "Teams", "teams.exe": "Teams",
+    "code.exe": "VS Code", "windowsterminal.exe": "Terminal", "cmd.exe": "Command Prompt",
+    "powershell.exe": "PowerShell", "pwsh.exe": "PowerShell", "explorer.exe": "File Explorer",
+    "whatsapp.exe": "WhatsApp", "notepad.exe": "Notepad", "chatgpt.exe": "ChatGPT", "claude.exe": "Claude",
+}
+
+
+def frontmost_app_name():
+    try:
+        exe = (frontmost_app() or "").lower()
+    except Exception:
+        return ""
+    if not exe:
+        return ""
+    if exe in _NAMES:
+        return _NAMES[exe]
+    stem = exe[:-4] if exe.endswith(".exe") else exe
+    return stem.replace("_", " ").replace("-", " ").title()
+
+
 # -- clipboard ------------------------------------------------------------------------------
 
 def _open_clipboard():

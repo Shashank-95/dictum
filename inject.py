@@ -73,6 +73,13 @@ def trusted():
 frontmost_app = frontmost_bundle_id         # the name the shared controller uses
 
 
+def frontmost_app_name():
+    try:
+        return str(NSWorkspace.sharedWorkspace().frontmostApplication().localizedName() or "")
+    except Exception:
+        return ""
+
+
 def copy_text(text, transient=False):
     pb = NSPasteboard.generalPasteboard()
     pb.clearContents()
