@@ -157,3 +157,4 @@ p.rise,div.rise{display:block}
 }
 @media (max-width:360px){.tabs{-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent)}}
 @media (prefers-reduced-motion:reduce){.rise{opacity:1;transform:none}.drift .row{animation:none}}
+.free .sub a,.faq p a{color:var(--text);border-bottom:1px solid var(--line2)} .free .sub a:hover,.faq p a:hover{border-color:var(--text)}

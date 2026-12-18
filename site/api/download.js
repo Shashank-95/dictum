@@ -4,6 +4,7 @@
 import { get } from '@vercel/blob';
 import { currentUser, redirect } from '../lib/session.js';
 import { recordDownload } from '../lib/users.js';
+import { context, notify, when } from '../lib/notify.js';
 
 const FILES = {
   mac: { path: 'releases/Dictum.dmg', name: 'Dictum.dmg', type: 'application/x-apple-diskimage' },
@@ -21,6 +22,20 @@ export async function GET(request) {
   } catch (e) {
     console.error('could not store download record', e);
   }
+  const { os: device, browser, place } = context(request);
+  const label = os === 'win' ? 'Windows' : 'Mac';
+  notify({
+    kind: 'download',
+    subject: `Dictum downloaded for ${label} by ${user.name || user.email}`,
+    lines: [
+      `${user.name || 'Someone'} (${user.email}) downloaded Dictum for ${label}.`,
+      '',
+      `Installer: ${item.name}`,
+      `Downloaded on: ${device}, ${browser}`,
+      `Location (approximate): ${place}`,
+      `Time: ${when()}`,
+    ],
+  });
 
   // Fetch the installer last and hand its stream straight to the browser:
   // nothing else may touch the stream once it is open.
