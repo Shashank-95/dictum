@@ -222,6 +222,8 @@ def run_setup(step, retried=False):
         log("setup window already open")
         return
     log(f"setup window: opening step {step + 1}")
+    if os.environ.get("DICTUM_HANG_PROBE"):           # tests only: where is a stuck window stuck?
+        faulthandler.dump_traceback_later(25, exit=False, file=_LOG)
     window = SetupWindow(step, log)
     window.run()
     if window.failed and not retried:

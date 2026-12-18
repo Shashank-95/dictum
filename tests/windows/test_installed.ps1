@@ -49,6 +49,7 @@ function SetupShown {
 }
 
 # Start for real (no keys: it opens the setup window), then open it a second time.
+$env:DICTUM_HANG_PROBE = "1"
 $p = Start-Process $exe -PassThru
 Start-Sleep -Seconds 8
 Check "app keeps running" (-not $p.HasExited)
@@ -63,7 +64,19 @@ $copies = @(Get-Process -Name Dictum -ErrorAction SilentlyContinue | Where-Objec
 Check "second launch shows the setup window" $shown
 $log = Get-Content "$data\dictum.log" -Raw
 Check "second launch did not start a second copy" ($log -match "already running; opening the setup window")
-if ($fail) { Write-Host "---- dictum.log ----"; Write-Host $log }
+if ($fail) {
+    Start-Sleep -Seconds 20                       # let the hang probe write its report
+    Write-Host "---- dictum.log ----"; Write-Host (Get-Content "$data\dictum.log" -Raw)
+    Write-Host "---- Dictum windows ----"
+    Get-Process -Name Dictum, msedgewebview2 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "$($_.ProcessName) $($_.Id) [$($_.MainWindowTitle)] responding=$($_.Responding)" }
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+    [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+    New-Item -ItemType Directory -Force -Path dist\win\qa | Out-Null
+    $bmp.Save("dist\win\qa\installed_screen.png")
+}
+Remove-Item Env:\DICTUM_HANG_PROBE
 
 # Upgrade over the top while running.
 Start-Process $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait
