@@ -87,7 +87,7 @@ check("entries() refuses a day that is not a date", library.entries("../../x"), 
 print("\n== library: add, read, update, delete")
 reset()
 config.put("history", True)
-now = time.time()
+now = time.mktime(time.localtime()[:3] + (12, 0, 0, 0, 0, -1))   # noon today: stable at any hour
 rows = [entry(now - 86400 * d - k * 60, f"day {d} item {k}") for d in (0, 1, 2, 40) for k in range(3)]
 for r in rows:
     library.add(r)
@@ -286,7 +286,7 @@ print("\n== library: speed with a year of heavy use")
 reset()
 config.put("history", True)
 DAYS, PER = (120, 40) if QUICK else (365, 60)
-base = time.time()
+base = time.mktime(time.localtime()[:3] + (21, 0, 0, 0, 0, -1))   # 9 pm: a day's 60 entries stay on that day
 for d in range(DAYS):
     lines = []
     for k in range(PER):
