@@ -126,11 +126,11 @@
     });
     const c = document.createElement('span'); c.className = 'caret in'; written.appendChild(c);
   }
-  let mode = 'watch', run = 0, stageVisible = false;
+  let run = 0, stageVisible = false;
   seen($('stage'), (v) => { stageVisible = v; }, 0.2);
 
   async function playScene(scene, id) {
-    const alive = () => id === run && mode === 'watch';
+    const alive = () => id === run;
     appName.textContent = scene.app; heard.style.opacity = 1; heard.innerHTML = ''; written.innerHTML = '<span class="caret in"></span>';
     await wait(700); if (!alive()) return;
     key.classList.add('down'); hint.textContent = 'listening'; stagePill.show('talk');
@@ -150,106 +150,10 @@
   }
   async function watchLoop() {
     const id = ++run; let i = 0;
-    while (id === run && mode === 'watch') {
+    while (id === run) {
       if (stageVisible && !document.hidden) { await playScene(SCENES[i % SCENES.length], id); i++; } else await wait(300);
     }
   }
-
-  // Try it yourself: the browser's own speech recognition, tidied by simple rules.
-  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const touch = matchMedia('(hover: none)').matches;
-  let rec = null, mic = null, analyser = null, buf = null, holding = false, finalText = '', interim = '';
-  function micLevel() {
-    if (!analyser) return 0;
-    analyser.getFloatTimeDomainData(buf);
-    let sum = 0; for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
-    const db = 20 * Math.log10(Math.max(1e-5, Math.sqrt(sum / buf.length)));
-    return Math.min(1, Math.max(0, (db + 52) / 38));
-  }
-  function tidy(raw) {
-    let s = ' ' + raw.toLowerCase().replace(/[.,!?]/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
-    // a correction: keep what came after it, starting from the word it restarts on
-    s = s.replace(/^(.*?) (?:no wait|no sorry|actually no|scratch that|no no|sorry i mean) (.+)$/, (m, before, after) => {
-      const a = before.trim().split(' '), b = after.trim().split(' ');
-      const at = a.lastIndexOf(b[0]);
-      return ' ' + (at >= 0 ? a.slice(0, at) : a.slice(0, -1)).concat(b).join(' ') + ' ';
-    });
-    s = s.replace(/ (?:um+|uh+|erm+|er|hmm+|you know|i mean|kind of|sort of)(?= )/g, '');
-    s = s.replace(/\b(\w+(?: \w+)?)(?: \1\b)+/g, '$1').trim();
-    if (!s) return '';
-    s = s.replace(/\bi\b/g, 'I').replace(/\bi'm\b/g, "I'm");
-    const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
-    s = s.split(' ').map((w) => (days.includes(w) ? w[0].toUpperCase() + w.slice(1) : w)).join(' ');
-    return s[0].toUpperCase() + s.slice(1) + (/^(who|what|when|where|why|how|can|could|is|are|do|does|will|should)\b/i.test(s) ? '?' : '.');
-  }
-  function say(text) { $('talk-hint').innerHTML = text; }
-  async function startHold() {
-    if (holding || mode !== 'try') return;
-    holding = true; finalText = ''; interim = '';
-    $('hold').classList.add('down');
-    try {
-      if (!mic) {
-        mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        analyser = ctx.createAnalyser(); analyser.fftSize = 1024; buf = new Float32Array(analyser.fftSize);
-        ctx.createMediaStreamSource(mic).connect(analyser);
-        stagePill.source = micLevel;
-      }
-    } catch (e) {
-      holding = false; $('hold').classList.remove('down');
-      say('Your browser did not allow the microphone. Allow it in the address bar and try again.'); return;
-    }
-    if (!holding) return;                              // released while the browser was asking
-    heard.style.opacity = 1; heard.innerHTML = ''; written.innerHTML = '<span class="caret in"></span>';
-    stagePill.show('talk'); say('Listening. Let go when you are done.');
-    if (Recognition) {
-      rec = new Recognition(); rec.continuous = true; rec.interimResults = true; rec.lang = 'en-IN';
-      rec.onresult = (e) => {
-        finalText = ''; interim = '';
-        for (let i = 0; i < e.results.length; i++) (e.results[i].isFinal ? (finalText += e.results[i][0].transcript + ' ') : (interim += e.results[i][0].transcript));
-        heard.innerHTML = ''; const b = document.createElement('b'); b.textContent = (finalText + interim).toLowerCase(); heard.appendChild(b);
-      };
-      rec.onerror = () => {};
-      try { rec.start(); } catch (e) { rec = null; }
-    }
-  }
-  async function endHold() {
-    if (!holding) return;
-    holding = false; $('hold').classList.remove('down');
-    stagePill.show('think'); say('Writing it up...');
-    if (rec) { const r = rec; rec = null; await new Promise((res) => { r.onend = res; try { r.stop(); } catch (e) { res(); } setTimeout(res, 1500); }); }
-    await wait(450);
-    stagePill.show('idle');
-    const text = tidy(finalText + interim);
-    if (!Recognition) { say('This browser cannot turn speech into text on a web page. Try Chrome or Safari.'); return; }
-    if (!text) { say("Didn't catch that. Hold, speak, then let go."); return; }
-    heard.style.opacity = 0.35; land([text], false);
-    say('That was your browser. The app hears better and cleans up far more. <a href="/download">Get Dictum</a>');
-  }
-  function setMode(next) {
-    mode = next; run++;
-    $('mode-watch').classList.toggle('on', next === 'watch'); $('mode-try').classList.toggle('on', next === 'try');
-    $('talk').hidden = next !== 'try'; $('keycap').style.display = next === 'try' ? 'none' : '';
-    stagePill.show('idle'); stagePill.source = next === 'try' && analyser ? micLevel : null;
-    key.classList.remove('down'); heard.innerHTML = ''; heard.style.opacity = 1; written.innerHTML = '<span class="caret in"></span>';
-    if (next === 'watch') {
-      $('demo-note').textContent = 'A scripted example. Switch to Try it yourself to use your own voice.';
-      if (mic) { mic.getTracks().forEach((t) => t.stop()); mic = null; analyser = null; }
-      watchLoop();
-    } else {
-      appName.textContent = 'Your turn';
-      $('demo-note').textContent = 'This preview runs in your browser, which does the listening. Nothing is sent to us.';
-      say(touch ? 'Hold the button and say a sentence' : 'Hold the button, or hold your <b>' + (document.documentElement.dataset.os === 'win' ? 'Alt' : '&#8997; Option') + '</b> key, and say a sentence');
-    }
-  }
-  $('mode-watch').onclick = () => setMode('watch');
-  $('mode-try').onclick = () => setMode('try');
-  const holdBtn = $('hold');
-  holdBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); holdBtn.setPointerCapture(e.pointerId); startHold(); });
-  holdBtn.addEventListener('pointerup', endHold); holdBtn.addEventListener('pointercancel', endHold);
-  addEventListener('keydown', (e) => { if (e.key === 'Alt' && mode === 'try' && stageVisible && !e.repeat) { e.preventDefault(); startHold(); } });
-  addEventListener('keyup', (e) => { if (e.key === 'Alt') { if (mode === 'try') e.preventDefault(); endHold(); } });   // no browser menu on Windows
-  addEventListener('blur', endHold);
 
   // ---- before / after -------------------------------------------------------------
   const FIXES = [
