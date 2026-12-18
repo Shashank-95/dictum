@@ -105,8 +105,9 @@ class HomeWindow(HomeLogic):
         self._ready = False
         self.failed = False
         self._out = queue.Queue()
-        # pywebview's evaluate_js waits for its answer and is not safe to call from
-        # two threads at once (replies, the poll and tests all use it): one at a time.
+        # pywebview's evaluate_js and window calls (show, on_top) each wait on the
+        # window's thread; two at once from different threads can deadlock, so every
+        # one of them takes this lock.
         self._js_lock = threading.Lock()
 
     def run(self):
@@ -203,7 +204,8 @@ class HomeWindow(HomeLogic):
         with open(out_path, "w", encoding="utf-8") as f:
             json.dump(results, f)
         self._log("home window: self-check done")
-        self._window.destroy()
+        with self._js_lock:
+            self._window.destroy()
 
     def _closing(self):
         self._ready = False
@@ -236,14 +238,21 @@ class HomeWindow(HomeLogic):
             except (OSError, ValueError):
                 continue
             self.event("tab", {"tab": req.get("tab") or "history"})
-            try:
-                self._window.restore()
-                self._window.show()
-                self._window.on_top = True             # Windows only lets a window jump forward like this
-                time.sleep(0.15)
-                self._window.on_top = False
-            except Exception:
-                pass
+            # Each of these waits on the window's own thread, as evaluate_js does: two at
+            # once can wait on each other for ever, so they share evaluate_js's lock.
+            with self._js_lock:
+                try:
+                    self._window.restore()
+                    self._window.show()
+                    self._window.on_top = True         # Windows only lets a window jump forward like this
+                except Exception:
+                    pass
+            time.sleep(0.15)
+            with self._js_lock:
+                try:
+                    self._window.on_top = False
+                except Exception:
+                    pass
 
     # -- what HomeLogic needs ----------------------------------------------------------------
 
@@ -286,8 +295,9 @@ class HomeWindow(HomeLogic):
 
     def _pick_csv(self):
         import webview
-        out = self._window.create_file_dialog(webview.OPEN_DIALOG, allow_multiple=False,
-                                              file_types=("Dictionary files (*.csv)",))
+        with self._js_lock:
+            out = self._window.create_file_dialog(webview.OPEN_DIALOG, allow_multiple=False,
+                                                  file_types=("Dictionary files (*.csv)",))
         if not out:
             return None
         return out[0] if isinstance(out, (list, tuple)) else out
