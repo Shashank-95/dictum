@@ -93,6 +93,7 @@ class Controller:
         elif action == hotkey.FINISH:
             self._finish()
         elif action == hotkey.CANCEL:
+            self.log("cancelled")
             self.abort()
 
     # -- menu actions -------------------------------------------------------------------
@@ -156,6 +157,7 @@ class Controller:
         if self.audio.dropped:
             self.log(f"audio overflowed {self.audio.dropped} times")
         if pcm is None or len(pcm) < transcribe.RATE * 0.3:
+            self.log("too short to transcribe")
             self._flush()
             return
         self._submit(pcm, save_audio=True)
@@ -189,6 +191,7 @@ class Controller:
                 config.put("mic_ok", True)
             result = ("text", text)
         except transcribe.NoSpeech:
+            self.log("no speech heard")
             result = ("fail", "Didn't catch that")
         except transcribe.TranscribeError as e:
             self.log(f"transcription failed: {e.kind}")

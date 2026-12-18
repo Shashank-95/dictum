@@ -258,10 +258,15 @@ class RecordingIndicator:
         self._ticker = _Ticker.alloc().initWithOwner_(self)
         self._last = 0.0
         self._hide_at = None
-        self._win = NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
+        self._view = PillView.alloc().initWithFrame_(NSMakeRect(0, 0, WIN_W, WIN_H))
+        self._fx = None
+        self._win = self._build_window()
+
+    def _build_window(self):
+        """A borderless window on every Space, full-screen apps included."""
+        w = NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
             NSMakeRect(0, 0, WIN_W, WIN_H), NSWindowStyleMaskBorderless,
             NSBackingStoreBuffered, False)
-        w = self._win
         w.setLevel_(_WINDOW_LEVEL)
         w.setOpaque_(False)
         w.setBackgroundColor_(NSColor.clearColor())
@@ -273,20 +278,24 @@ class RecordingIndicator:
         w.setAlphaValue_(0.0)
 
         root = NSView.alloc().initWithFrame_(NSMakeRect(0, 0, WIN_W, WIN_H))
-        self._view = PillView.alloc().initWithFrame_(NSMakeRect(0, 0, WIN_W, WIN_H))
-        self._fx = None
-        try:
-            fx = NSVisualEffectView.alloc().initWithFrame_(NSMakeRect(0, 0, 100, PILL_H))
-            fx.setMaterial_(13)          # HUD window
-            fx.setBlendingMode_(0)       # blur what is behind the window
-            fx.setState_(1)              # always active
-            fx.setMaskImage_(_mask_image())
-            root.addSubview_(fx)
-            self._fx = fx
-        except Exception:
-            self._view.solid = True
+        self._view.removeFromSuperview()
+        if self._fx is not None:
+            self._fx.removeFromSuperview()
+        else:
+            try:
+                fx = NSVisualEffectView.alloc().initWithFrame_(NSMakeRect(0, 0, 100, PILL_H))
+                fx.setMaterial_(13)          # HUD window
+                fx.setBlendingMode_(0)       # blur what is behind the window
+                fx.setState_(1)              # always active
+                fx.setMaskImage_(_mask_image())
+                self._fx = fx
+            except Exception:
+                self._view.solid = True
+        if self._fx is not None:
+            root.addSubview_(self._fx)
         root.addSubview_(self._view)
         w.setContentView_(root)
+        return w
 
     # -- public --------------------------------------------------------------
 
@@ -329,7 +338,20 @@ class RecordingIndicator:
         if fresh:
             self._last = time.time()
             self._apply()
+            # macOS can, after long uptimes, pin the window to one desktop so it
+            # never shows over full-screen apps. Re-assert "all Spaces" on every
+            # show, and if it is still not on the Space in front, start afresh.
+            self._win.setCollectionBehavior_(_JOIN_ALL_SPACES | _STATIONARY | _FULLSCREEN_AUX)
             self._win.orderFrontRegardless()
+            if not self._win.isOnActiveSpace():
+                print(time.strftime("%Y-%m-%d %H:%M:%S") +
+                      " pill window was not on this desktop; rebuilt it", flush=True)
+                stale = self._win
+                self._win = self._build_window()
+                stale.orderOut_(None)
+                self._place()
+                self._apply()
+                self._win.orderFrontRegardless()
             self._timer = NSTimer.timerWithTimeInterval_target_selector_userInfo_repeats_(
                 1.0 / 60.0, self._ticker, "tick:", None, True)
             NSRunLoop.mainRunLoop().addTimer_forMode_(self._timer, _COMMON_MODES)

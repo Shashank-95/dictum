@@ -1,4 +1,4 @@
 """Version of the app code, and where updates come from."""
 
-VERSION = "1.0.2"
+VERSION = "1.0.3"
 SITE = "https://saydictum.vercel.app"
